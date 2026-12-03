@@ -545,12 +545,48 @@ class Franchise extends CI_Controller {
 
         // Perform search using BenzyFlightApi
         $is_roundtrip = ($trip_type === 'roundtrip');
-        $fareType = $is_roundtrip ? 'RT' : 'ON';
-        $tui = $this->benzyflightapi->expressSearch($origin, $dest, $depart, ($is_roundtrip ? $return : ''), $adults, $children, $infants, substr($cabin, 0, 1), $fareType, false);
-        if (!empty($tui)) {
-            $this->benzyflightapi->getWebSettings($tui);
+        $is_international = $this->benzyflightapi->isInternationalRoute($origin, $dest);
+        $pairedItineraries = array();
+        $rs_tui = '';
+        $rt_tui = '';
+        $rawSearchResults = array();
+
+        if ($is_roundtrip && $is_international) {
+            $fareType = 'RS';
+            $intlRt = $this->benzyflightapi->searchInternationalRoundTrip($origin, $dest, $depart, $return, $adults, $children, $infants, substr($cabin, 0, 1), false);
+            $rs_tui            = $intlRt['rs_tui'] ?? '';
+            $rt_tui            = $intlRt['rt_tui'] ?? '';
+            $tui               = $intlRt['tui'] ?? ($rt_tui ?: $rs_tui);
+            $pairedItineraries = $intlRt['paired_itineraries'] ?? array();
+            $rawSearchResults  = array_merge($intlRt['onward'] ?? array(), $intlRt['return'] ?? array());
+
+            // Apply Franchise B2B Net Fare parity rule (preserve genuine API commission, else 1.5% on non-zero-comm fares)
+            foreach ($pairedItineraries as &$pCard) {
+                $g = (float)($pCard['pair_gross'] ?? 0);
+                $n = (float)($pCard['pair_net'] ?? $g);
+                if ($g > 0 && ($n >= $g || $n <= 0)) {
+                    $pCard['pair_net'] = max(0, $g - round($g * 0.015));
+                }
+                if (!empty($pCard['valid_pairs']) && is_array($pCard['valid_pairs'])) {
+                    foreach ($pCard['valid_pairs'] as &$vp) {
+                        $vg = (float)($vp['pair_gross'] ?? 0);
+                        $vn = (float)($vp['pair_net'] ?? $vg);
+                        if ($vg > 0 && ($vn >= $vg || $vn <= 0)) {
+                            $vp['pair_net'] = max(0, $vg - round($vg * 0.015));
+                        }
+                    }
+                    unset($vp);
+                }
+            }
+            unset($pCard);
+        } else {
+            $fareType = $is_roundtrip ? 'RT' : 'ON';
+            $tui = $this->benzyflightapi->expressSearch($origin, $dest, $depart, ($is_roundtrip ? $return : ''), $adults, $children, $infants, substr($cabin, 0, 1), $fareType, false);
+            if (!empty($tui)) {
+                $this->benzyflightapi->getWebSettings($tui);
+            }
+            $rawSearchResults = $this->benzyflightapi->getExpSearch($tui, $origin, $dest, $depart, false, $is_roundtrip, $return, false, null, $fareType);
         }
-        $rawSearchResults = $this->benzyflightapi->getExpSearch($tui, $origin, $dest, $depart, false, $is_roundtrip, $return);
 
         $onwardFlights = array();
         $inboundFlights = array();
@@ -844,8 +880,12 @@ class Franchise extends CI_Controller {
         $data['returnFlights']        = $inboundFlights;
         $data['groupedOnwardFlights'] = $groupedOnwardFlights;
         $data['groupedReturnFlights'] = $groupedReturnFlights;
-        $data['totalFaresCount']      = count($onwardFlights);
+        $data['totalFaresCount']      = !empty($pairedItineraries) ? count($pairedItineraries) : count($onwardFlights);
         $data['is_roundtrip']         = $is_roundtrip;
+        $data['is_international']     = $is_international;
+        $data['paired_itineraries']   = $pairedItineraries;
+        $data['rs_tui']               = $rs_tui;
+        $data['rt_tui']               = $rt_tui;
         $data['search_tui']           = $tui;
         $data['search_query']         = array(
             'trip_type'   => $trip_type,
@@ -1200,11 +1240,18 @@ class Franchise extends CI_Controller {
         $net_fare_post      = (float)($this->input->post('net_fare') ?: ($this->input->get('net_fare') ?: 0));
         $display_price_post = (float)($this->input->post('display_price') ?: ($this->input->get('display_price') ?: $price));
 
+        $search_fare_type  = strtoupper(trim((string)($this->input->post('search_fare_type') ?: ($fare_type ?: ''))));
+        $return_tui        = trim((string)($this->input->post('return_tui') ?: ''));
+        $onward_sp_amount  = (float)($this->input->post('onward_sp_amount') ?: 0);
+        $return_sp_amount  = (float)($this->input->post('return_sp_amount') ?: 0);
+        $paired_gross_fare = (float)($this->input->post('paired_gross_fare') ?: 0);
+        $paired_net_fare   = (float)($this->input->post('paired_net_fare') ?: 0);
+
         $adults      = max(1, (int)($this->input->post('adults') ?: ($this->input->get('adults') ?: 1)));
         $children    = max(0, (int)($this->input->post('children') ?: ($this->input->get('children') ?: 0)));
         $infants     = max(0, (int)($this->input->post('infants') ?: ($this->input->get('infants') ?: 0)));
         $cabin_class = $this->input->post('cabin_class') ?: ($this->input->get('cabin_class') ?: 'Economy');
-        $is_roundtrip = (bool)($this->input->post('is_roundtrip') ?: ($fare_type === 'RT' || $fare_type === 'RD' || $this->input->post('trip_type') === 'roundtrip' || $this->input->get('trip_type') === 'roundtrip'));
+        $is_roundtrip = (bool)($this->input->post('is_roundtrip') ?: ($fare_type === 'RT' || $fare_type === 'RD' || $fare_type === 'RS' || $search_fare_type === 'RS' || $this->input->post('trip_type') === 'roundtrip' || $this->input->get('trip_type') === 'roundtrip'));
 
         $from_code_post      = strtoupper($this->input->post('from_code') ?: ($this->input->get('from_code') ?: ($this->input->post('origin') ?: 'DEL')));
         $to_code_post        = strtoupper($this->input->post('to_code') ?: ($this->input->get('to_code') ?: ($this->input->post('destination') ?: 'BOM')));
@@ -1226,7 +1273,10 @@ class Franchise extends CI_Controller {
 
         // Fetch revalidated flight data using Benzy API (SmartPricer & GetSPricer)
         $search_tui = $tui;
-        $spRes = @$this->benzyflightapi->smartPricer($tui, $price, $onward_index, $is_roundtrip, $from_code_post, $to_code_post, $return_price, $return_index);
+        $spOnwardHint = $onward_sp_amount > 0 ? $onward_sp_amount : $price;
+        $spReturnHint = $return_sp_amount > 0 ? $return_sp_amount : $return_price;
+        $spTripTypeOverride = ($is_roundtrip && $search_fare_type === 'RS') ? 'RS' : '';
+        $spRes = @$this->benzyflightapi->smartPricer($tui, $spOnwardHint, $onward_index, $is_roundtrip, $from_code_post, $to_code_post, $spReturnHint, $return_index, false, array(), $spTripTypeOverride, $return_tui);
         
         $flightDetails = null;
         if (!empty($spRes) && (empty($spRes['Code']) || in_array((string)$spRes['Code'], array('200', '1500'), true)) && !empty($spRes['Trips'])) {
@@ -1310,8 +1360,9 @@ class Franchise extends CI_Controller {
 
         $flightDetails['markup_amount'] = $markup_amount;
         $flightDetails['markup_type']   = $markup_type;
-        $flightDetails['net_fare']      = $net_fare_post > 0 ? $net_fare_post : (isset($flightDetails['base_fare']) ? $flightDetails['base_fare'] : round($price * 0.92));
-        $flightDetails['display_price'] = $display_price_post > 0 ? $display_price_post : $price;
+        $resolvedNet = $net_fare_post > 0 ? $net_fare_post : ($paired_net_fare > 0 ? $paired_net_fare : (isset($flightDetails['net_amount']) && (float)$flightDetails['net_amount'] > 0 && empty($flightDetails['is_simulated']) ? (float)$flightDetails['net_amount'] : (isset($flightDetails['base_fare']) ? $flightDetails['base_fare'] : round($price * 0.92))));
+        $flightDetails['net_fare']      = $resolvedNet;
+        $flightDetails['display_price'] = $display_price_post > 0 ? $display_price_post : ($paired_gross_fare > 0 ? $paired_gross_fare : $price);
 
         $onward_fare_type = $this->input->post('onward_fare_type') ?: ($this->input->post('fare_type') ?: 'Retail');
         $return_fare_type = $this->input->post('return_fare_type') ?: 'Retail';
@@ -1386,7 +1437,7 @@ class Franchise extends CI_Controller {
 
         $search_onward_price = (float)$price;
         $search_return_price = $is_roundtrip ? (float)($returnFlight['price'] ?? $return_price) : 0;
-        $search_total = $search_onward_price + $search_return_price;
+        $search_total = ($paired_gross_fare > 0) ? $paired_gross_fare : ($search_onward_price + $search_return_price);
 
         $live_gross_amount = isset($flightDetails['gross_amount']) ? (float)$flightDetails['gross_amount'] : (float)($flightDetails['price'] ?? $search_onward_price);
         $live_base_fare    = isset($flightDetails['total_base_fare']) ? (float)$flightDetails['total_base_fare'] : (isset($flightDetails['base_fare']) ? (float)$flightDetails['base_fare'] : round($live_gross_amount * 0.788));
@@ -1394,14 +1445,23 @@ class Franchise extends CI_Controller {
 
         $has_combined_rt_quote = false;
         if ($is_roundtrip && !empty($returnFlight)) {
-            $has_combined_rt_quote = !empty($flightDetails['trips_count']) && (int)$flightDetails['trips_count'] >= 2;
+            $has_combined_rt_quote = empty($flightDetails['is_simulated']) && (
+                !empty($flightDetails['has_combined_quote'])
+                || (!empty($flightDetails['trips_count']) && (int)$flightDetails['trips_count'] >= 2)
+                || strtoupper((string)($flightDetails['raw']['FareType'] ?? '')) === 'RS'
+            );
             if (!$has_combined_rt_quote && $search_return_price > 0 && empty($flightDetails['is_simulated'])) {
                 if (abs($live_gross_amount - $search_onward_price) > 50 && abs($live_gross_amount - $search_total) < abs($live_gross_amount - $search_onward_price)) {
                     $has_combined_rt_quote = true;
                 }
             }
 
-            if ($has_combined_rt_quote) {
+            if (!empty($flightDetails['is_simulated']) && $paired_gross_fare > 0) {
+                $final_flight_price = $paired_gross_fare;
+                $final_base_fare    = round($final_flight_price * 0.788);
+                $final_taxes        = max(0, $final_flight_price - $final_base_fare);
+                $final_itemized_tax = array();
+            } elseif ($has_combined_rt_quote) {
                 $final_flight_price = $live_gross_amount;
                 $final_base_fare    = $live_base_fare;
                 $final_taxes        = $live_taxes;
@@ -1437,16 +1497,27 @@ class Franchise extends CI_Controller {
             $final_taxes        = max(0, $final_flight_price - $final_base_fare);
         }
 
-        if ($has_combined_rt_quote && $is_roundtrip && !empty($returnFlight)) {
+        $isCombinedOrSimulatedPairedRt = $is_roundtrip && !empty($returnFlight) && (
+            $has_combined_rt_quote
+            || (!empty($flightDetails['is_simulated']) && $paired_gross_fare > 0)
+        );
+        if ($isCombinedOrSimulatedPairedRt) {
             $flightOverrides = array(
-                'price'                => $final_flight_price,
-                'base_fare'            => $final_base_fare,
-                'total_base_fare'      => $final_base_fare,
-                'taxes'                => $final_taxes,
-                'total_tax'            => $final_taxes,
-                'itemized_taxes'       => $final_itemized_tax,
-                'includes_return_fare' => true,
+                'price'                 => $final_flight_price,
+                'base_fare'             => $final_base_fare,
+                'total_base_fare'       => $final_base_fare,
+                'taxes'                 => $final_taxes,
+                'total_tax'             => $final_taxes,
+                'itemized_taxes'        => $final_itemized_tax,
+                'includes_return_fare'  => true,
+                'price_excludes_markup' => true,
             );
+            $liveNetVal = isset($flightDetails['net_amount']) ? (float)$flightDetails['net_amount'] : 0;
+            if (empty($flightDetails['is_simulated']) && $liveNetVal > 0 && $liveNetVal <= $final_flight_price) {
+                if ($net_fare_post <= 0 || ($search_total > 0 && abs($final_flight_price - $search_total) >= 50)) {
+                    $flightOverrides['net_fare'] = round($liveNetVal);
+                }
+            }
             if (is_array($flightDetails)) {
                 $flightDetails = array_merge($flightDetails, $flightOverrides);
             }

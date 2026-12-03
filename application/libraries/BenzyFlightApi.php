@@ -53,6 +53,33 @@ class BenzyFlightApi {
     protected $lastLog = null;
     protected $isOffline = false;
 
+    /**
+     * Canonical Indian domestic IATA airport codes (used to classify Domestic RT vs International RS/RT).
+     */
+    protected static $domesticAirports = array(
+        'DEL', 'BOM', 'BLR', 'MAA', 'HYD', 'CCU', 'GOI', 'GOX', 'COK', 'AMD', 'PNQ', 'JAI',
+        'TRV', 'ATQ', 'BBI', 'IXC', 'IXB', 'VTZ', 'PAT', 'GAU', 'LKO', 'NAG', 'IDR', 'SXR',
+        'IXR', 'BDQ', 'IXE', 'TRZ', 'CJB', 'VNS', 'UDR', 'IXJ', 'IMF', 'RPR', 'DED', 'IXA',
+        'IXZ', 'IXL', 'IXD', 'IXU', 'JGA', 'JDH', 'AJL', 'DMU', 'TEZ', 'IXS', 'SHL', 'IXV',
+        'IXW', 'IXP', 'IXT', 'IXY', 'HJR', 'BHO', 'GWL', 'JLR', 'TIR', 'VGA', 'CNN', 'IXM',
+        'STV', 'RJA', 'BHU', 'GAY', 'IXG', 'HBX', 'MYQ'
+    );
+
+    /**
+     * Return true if the IATA airport code is a domestic Indian airport.
+     */
+    public function isDomesticAirport($code) {
+        $c = strtoupper(trim((string)$code));
+        return $c !== '' && in_array($c, self::$domesticAirports, true);
+    }
+
+    /**
+     * Return true when either origin or destination is outside India.
+     */
+    public function isInternationalRoute($from, $to) {
+        return !$this->isDomesticAirport($from) || !$this->isDomesticAirport($to);
+    }
+
     public function __construct() {
         $this->CI =& get_instance();
         $this->loadSettings();
@@ -378,10 +405,9 @@ class BenzyFlightApi {
     }
 
     /**
-     * 3. Express Search (Step 1 of Search)
-     * Endpoint: /flights/ExpressSearch
+     * Build the standardized Benzy /flights/ExpressSearch request payload.
      */
-    public function expressSearch($from = 'DEL', $to = 'BOM', $date = '', $returnDate = '', $adults = 2, $children = 2, $infants = 2, $cabin = 'E', $fareType = 'ON', $isDirect = true, $multiTrips = null) {
+    public function buildExpressSearchPayload($from = 'DEL', $to = 'BOM', $date = '', $returnDate = '', $adults = 2, $children = 2, $infants = 2, $cabin = 'E', $fareType = 'ON', $isDirect = true, $multiTrips = null) {
         if (empty($date)) {
             $date = date('Y-m-d', strtotime('+7 days'));
         }
@@ -412,10 +438,16 @@ class BenzyFlightApi {
                     "TUI"        => ""
                 )
             );
-            $fareType = !empty($returnDate) ? "RT" : (in_array($fareType, array('RS', 'DM', 'IM', 'ON'), true) ? $fareType : "ON");
+            $upperFt = strtoupper(trim((string)$fareType));
+            if (!empty($returnDate)) {
+                // Preserve explicit Return Special ('RS') alongside standard Round-Trip ('RT')
+                $fareType = ($upperFt === 'RS') ? 'RS' : 'RT';
+            } else {
+                $fareType = in_array($upperFt, array('RS', 'DM', 'IM', 'ON'), true) ? $upperFt : "ON";
+            }
         }
 
-        $payload = array(
+        return array(
             "ADT"        => (int)$adults,
             "CHD"        => (int)$children,
             "INF"        => (int)$infants,
@@ -435,6 +467,14 @@ class BenzyFlightApi {
                 "IsNearbyAirport" => false
             )
         );
+    }
+
+    /**
+     * 3. Express Search (Step 1 of Search)
+     * Endpoint: /flights/ExpressSearch
+     */
+    public function expressSearch($from = 'DEL', $to = 'BOM', $date = '', $returnDate = '', $adults = 2, $children = 2, $infants = 2, $cabin = 'E', $fareType = 'ON', $isDirect = true, $multiTrips = null) {
+        $payload = $this->buildExpressSearchPayload($from, $to, $date, $returnDate, $adults, $children, $infants, $cabin, $fareType, $isDirect, $multiTrips);
 
         $token = $this->generateToken();
         $res = $this->callApi($this->expressSearchUrl, $payload, $token, 'POST', '/flights/ExpressSearch');
@@ -457,7 +497,7 @@ class BenzyFlightApi {
      * 4. Get Express Search Results (Step 2 of Search)
      * Endpoint: /flights/GetExpSearch
      */
-    public function getExpSearch($tui, $from = 'DEL', $to = 'BOM', $date = '', $isConnecting = false, $isRoundtrip = false, $returnDate = '', $isMulticity = false, $multiTrips = null) {
+    public function getExpSearch($tui, $from = 'DEL', $to = 'BOM', $date = '', $isConnecting = false, $isRoundtrip = false, $returnDate = '', $isMulticity = false, $multiTrips = null, $searchFareType = '') {
         $token = $this->generateToken();
         $payload = array(
             "TUI"      => $tui,
@@ -483,22 +523,9 @@ class BenzyFlightApi {
             }
 
             if (!empty($res['data']['Trips'])) {
-                $pollBatch = $this->parseSearchResults($res['data'], $tui, $isMulticity, $multiTrips);
+                $pollBatch = $this->parseSearchResults($res['data'], $tui, $isMulticity, $multiTrips, $searchFareType);
                 foreach ($pollBatch as $item) {
-                    $dedupKey = implode('|', array(
-                        (int)($item['trip_index'] ?? 0),
-                        (int)($item['return_identifier'] ?? 0),
-                        strtoupper((string)($item['from_code'] ?? '')),
-                        strtoupper((string)($item['to_code'] ?? '')),
-                        strtoupper((string)($item['flight_number'] ?? '')),
-                        (string)($item['departure_time'] ?? ''),
-                        (string)($item['arrival_time'] ?? ''),
-                        (string)($item['FlightIndex'] ?? ($item['flight_index'] ?? '')),
-                        strtoupper((string)($item['FBC'] ?? '')),
-                        strtoupper((string)($item['FareClass'] ?? '')),
-                        (string)($item['price'] ?? '0'),
-                        (string)($item['JourneyKey'] ?? '')
-                    ));
+                    $dedupKey = $this->buildSearchDedupKey($item);
                     $accumulated[$dedupKey] = $item;
                 }
             }
@@ -749,18 +776,916 @@ class BenzyFlightApi {
         return $this->parseSearchResults($simResponse, $tui, $isMulticity, $multiTrips);
     }
 
-    public function smartPricer($tui, $priceHint = 5150, $index = '6E|1', $isRoundTrip = false, $from = 'DEL', $to = 'BOM', $returnPrice = 0, $returnIndex = '6E|1', $isMulticity = false, $multiTrips = array()) {
-        $token = $this->generateToken();
-        
-        $domesticAirports = array(
-            'DEL', 'BOM', 'BLR', 'MAA', 'HYD', 'CCU', 'GOI', 'GOX', 'COK', 'AMD', 'PNQ', 'JAI', 
-            'TRV', 'ATQ', 'BBI', 'IXC', 'IXB', 'VTZ', 'PAT', 'GAU', 'LKO', 'NAG', 'IDR', 'SXR', 
-            'IXR', 'BDQ', 'IXE', 'TRZ', 'CJB', 'VNS', 'UDR', 'IXJ', 'IMF', 'RPR', 'DED', 'IXA', 
-            'IXZ', 'IXL', 'IXD', 'IXU', 'JGA', 'JDH', 'AJL', 'DMU', 'TEZ', 'IXS', 'SHL', 'IXV', 
-            'IXW', 'IXP', 'IXT', 'IXY', 'HJR', 'BHO', 'GWL', 'JLR', 'TIR', 'VGA'
+    /**
+     * Build a deduplication key for accumulated GetExpSearch poll items.
+     */
+    protected function buildSearchDedupKey($item) {
+        return implode('|', array(
+            (int)($item['trip_index'] ?? 0),
+            (int)($item['return_identifier'] ?? 0),
+            (int)($item['group_count'] ?? 0),
+            (string)($item['raw_return_identifier'] ?? ''),
+            strtoupper((string)($item['provider'] ?? '')),
+            strtoupper((string)($item['search_fare_type'] ?? '')),
+            strtoupper((string)($item['from_code'] ?? '')),
+            strtoupper((string)($item['to_code'] ?? '')),
+            strtoupper((string)($item['flight_number'] ?? '')),
+            (string)($item['departure_time'] ?? ''),
+            (string)($item['arrival_time'] ?? ''),
+            (string)($item['FlightIndex'] ?? ($item['flight_index'] ?? '')),
+            strtoupper((string)($item['FBC'] ?? '')),
+            strtoupper((string)($item['FareClass'] ?? '')),
+            (string)($item['price'] ?? '0'),
+            (string)($item['raw_total_fare'] ?? '0'),
+            (string)($item['JourneyKey'] ?? '')
+        ));
+    }
+
+    /**
+     * Execute multiple POST API requests concurrently via curl_multi and log each call.
+     */
+    protected function callApiMulti($requests) {
+        $results = array();
+        if (empty($requests) || !is_array($requests)) {
+            return $results;
+        }
+
+        if (self::$gatewayOffline) {
+            foreach ($requests as $key => $req) {
+                $url = $req['url'] ?? '';
+                $endpoint = $req['endpoint'] ?? ($url ? parse_url($url, PHP_URL_PATH) : '');
+                $payload = $req['payload'] ?? array();
+                $results[$key] = array(
+                    'method'       => 'POST',
+                    'endpoint'     => $endpoint,
+                    'url'          => $url,
+                    'timestamp'    => gmdate('Y-m-d\TH:i:s.v\Z'),
+                    'request_raw'  => json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES),
+                    'response_raw' => '',
+                    'http_code'    => 0,
+                    'error'        => 'Gateway unreachable / IP not whitelisted',
+                    'data'         => null,
+                    'log_id'       => 0
+                );
+            }
+            return $results;
+        }
+
+        $mh = curl_multi_init();
+        $handles = array();
+        $meta = array();
+
+        foreach ($requests as $key => $req) {
+            $url = $req['url'];
+            $payload = $req['payload'] ?? array();
+            $token = $req['token'] ?? null;
+            $timeout = isset($req['timeout']) ? (int)$req['timeout'] : 10;
+            $jsonPayload = !empty($payload) ? json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) : '';
+            $headers = array('Content-Type: application/json');
+            if (!empty($token)) {
+                $headers[] = 'Authorization: Bearer ' . $token;
+            }
+
+            $ch = curl_init($url);
+            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+            curl_setopt($ch, CURLOPT_CUSTOMREQUEST, 'POST');
+            if ($jsonPayload !== '') {
+                curl_setopt($ch, CURLOPT_POSTFIELDS, $jsonPayload);
+            }
+            curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 4);
+            curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
+            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+
+            $handles[$key] = $ch;
+            $meta[$key] = array(
+                'url'         => $url,
+                'endpoint'    => $req['endpoint'] ?? parse_url($url, PHP_URL_PATH),
+                'jsonPayload' => $jsonPayload,
+                'timestamp'   => gmdate('Y-m-d\TH:i:s.v\Z'),
+                'startTime'   => microtime(true)
+            );
+            curl_multi_add_handle($mh, $ch);
+        }
+
+        $active = null;
+        do {
+            $status = curl_multi_exec($mh, $active);
+            if ($active && $status === CURLM_OK) {
+                if (curl_multi_select($mh, 0.25) === -1) {
+                    usleep(10000);
+                }
+            }
+        } while ($active && $status === CURLM_OK);
+
+        foreach ($handles as $key => $ch) {
+            $rawResponse = curl_multi_getcontent($ch);
+            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlErr = curl_error($ch);
+            curl_multi_remove_handle($mh, $ch);
+            curl_close($ch);
+
+            $durationMs = round((microtime(true) - $meta[$key]['startTime']) * 1000);
+            $responseData = !empty($rawResponse) ? json_decode($rawResponse, true) : null;
+            $actionName = ltrim((string)$meta[$key]['endpoint'], '/');
+            $logId = 0;
+
+            try {
+                if ($this->CI && isset($this->CI->db) && !empty($this->CI->db->conn_id)) {
+                    $this->CI->load->model('Api_log_model');
+                    $logId = $this->CI->Api_log_model->log_call(
+                        'flight',
+                        $actionName,
+                        $meta[$key]['url'],
+                        'POST',
+                        $meta[$key]['jsonPayload'],
+                        $rawResponse,
+                        $httpCode,
+                        $durationMs,
+                        $curlErr
+                    );
+                }
+            } catch (\Throwable $e) {
+                // Silently continue
+            }
+
+            $results[$key] = array(
+                'log_id'       => $logId,
+                'method'       => 'POST',
+                'endpoint'     => $meta[$key]['endpoint'],
+                'url'          => $meta[$key]['url'],
+                'timestamp'    => $meta[$key]['timestamp'],
+                'request_raw'  => $meta[$key]['jsonPayload'],
+                'response_raw' => $rawResponse,
+                'http_code'    => $httpCode,
+                'error'        => $curlErr,
+                'data'         => $responseData
+            );
+        }
+
+        curl_multi_close($mh);
+        return $results;
+    }
+
+    /**
+     * Concurrent International Round-Trip search: fetches Benzy Return Special ('RS')
+     * and standard Round-Trip ('RT') in parallel, pairs married RS itineraries, and retains
+     * RT options for multi-airline itineraries / mix-and-match fallback.
+     */
+    public function searchInternationalRoundTrip($from, $to, $date, $returnDate, $adults = 1, $children = 0, $infants = 0, $cabin = 'E', $isDirect = false) {
+        $fromUpper = strtoupper(trim((string)$from));
+        $toUpper   = strtoupper(trim((string)$to));
+        $token     = $this->generateToken();
+        $clientId  = $this->getEncryptedClientId();
+
+        $rsPayload = $this->buildExpressSearchPayload($fromUpper, $toUpper, $date, $returnDate, $adults, $children, $infants, $cabin, 'RS', $isDirect);
+        $rtPayload = $this->buildExpressSearchPayload($fromUpper, $toUpper, $date, $returnDate, $adults, $children, $infants, $cabin, 'RT', $isDirect);
+
+        $expResponses = $this->callApiMulti(array(
+            'rs' => array(
+                'url'      => $this->expressSearchUrl,
+                'payload'  => $rsPayload,
+                'token'    => $token,
+                'endpoint' => '/flights/ExpressSearch',
+                'timeout'  => 8
+            ),
+            'rt' => array(
+                'url'      => $this->expressSearchUrl,
+                'payload'  => $rtPayload,
+                'token'    => $token,
+                'endpoint' => '/flights/ExpressSearch',
+                'timeout'  => 8
+            )
+        ));
+
+        $rsTui = (!empty($expResponses['rs']['data']['TUI']) && (empty($expResponses['rs']['data']['Code']) || (string)$expResponses['rs']['data']['Code'] === '200'))
+            ? (string)$expResponses['rs']['data']['TUI']
+            : '';
+        $rtTui = (!empty($expResponses['rt']['data']['TUI']) && (empty($expResponses['rt']['data']['Code']) || (string)$expResponses['rt']['data']['Code'] === '200'))
+            ? (string)$expResponses['rt']['data']['TUI']
+            : '';
+
+        if ($rsTui === '' && $rtTui === '') {
+            // Gateway unreachable/timed out or returned no live TUI -> fall back cleanly
+            $fallbackTui = $this->expressSearch($fromUpper, $toUpper, $date, $returnDate, $adults, $children, $infants, $cabin, 'RT', $isDirect);
+            $fallbackList = $this->getExpSearch($fallbackTui, $fromUpper, $toUpper, $date, false, true, $returnDate, false, null, 'RT');
+            return $this->buildInternationalRoundTripData(array(), $fallbackList, $fromUpper, $toUpper, '', $fallbackTui);
+        }
+
+        // Call WebSettings once for session config using primary active TUI
+        $this->getWebSettings($rtTui ?: $rsTui);
+
+        $accumulated = array('rs' => array(), 'rt' => array());
+        $done = array('rs' => ($rsTui === ''), 'rt' => ($rtTui === ''));
+        $tuis = array('rs' => $rsTui, 'rt' => $rtTui);
+
+        $pollStart = microtime(true);
+        $maxPolls = 15;
+        $maxPollSeconds = 24.0;
+
+        for ($poll = 1; $poll <= $maxPolls; $poll++) {
+            $batchReq = array();
+            foreach (array('rs', 'rt') as $modeKey) {
+                if (!$done[$modeKey]) {
+                    $batchReq[$modeKey] = array(
+                        'url'      => $this->getExpSearchUrl,
+                        'payload'  => array('TUI' => $tuis[$modeKey], 'ClientID' => $clientId),
+                        'token'    => $token,
+                        'endpoint' => '/flights/GetExpSearch',
+                        'timeout'  => 10
+                    );
+                }
+            }
+            if (empty($batchReq)) {
+                break;
+            }
+
+            $pollResponses = $this->callApiMulti($batchReq);
+            foreach ($pollResponses as $modeKey => $res) {
+                if (empty($res['http_code']) || !is_array($res['data'])) {
+                    $done[$modeKey] = true;
+                    continue;
+                }
+
+                if (!empty($res['data']['Trips'])) {
+                    $batch = $this->parseSearchResults($res['data'], $tuis[$modeKey], false, null, strtoupper($modeKey));
+                    foreach ($batch as $item) {
+                        $item['tui'] = $tuis[$modeKey];
+                        $item['search_fare_type'] = strtoupper($modeKey);
+                        $accumulated[$modeKey][$this->buildSearchDedupKey($item)] = $item;
+                    }
+                }
+
+                $completedRaw = $res['data']['Completed'] ?? ($res['data']['Complete'] ?? null);
+                $isCompleted = ($completedRaw === true || strcasecmp((string)$completedRaw, 'True') === 0 || (string)$completedRaw === '1');
+                $apiCode = isset($res['data']['Code']) ? (string)$res['data']['Code'] : '';
+                if ($isCompleted || (!empty($apiCode) && $apiCode !== '200' && empty($res['data']['Trips']))) {
+                    $done[$modeKey] = true;
+                }
+            }
+
+            if ($done['rs'] && $done['rt']) {
+                break;
+            }
+            if ((microtime(true) - $pollStart) >= $maxPollSeconds) {
+                break;
+            }
+            if ($poll < $maxPolls) {
+                usleep($poll <= 3 ? 700000 : 1000000);
+            }
+        }
+
+        return $this->buildInternationalRoundTripData(
+            array_values($accumulated['rs']),
+            array_values($accumulated['rt']),
+            $fromUpper,
+            $toUpper,
+            $rsTui,
+            $rtTui
         );
+    }
+
+    /**
+     * Build paired Return Special ('RS') + fallback/multi-airline ('RT') round-trip dataset.
+     */
+    public function buildInternationalRoundTripData($rsResults, $rtResults, $from, $to, $rsTui = '', $rtTui = '') {
+        $fromUpper = strtoupper(trim((string)$from));
+        $toUpper   = strtoupper(trim((string)$to));
+
+        $splitLegs = function($items, $defaultTui, $defaultFt) use ($fromUpper, $toUpper) {
+            $onward = array();
+            $return = array();
+            if (!is_array($items)) return array($onward, $return);
+
+            foreach ($items as $item) {
+                if (!is_array($item)) continue;
+                if (empty($item['tui']) && $defaultTui !== '') {
+                    $item['tui'] = $defaultTui;
+                }
+                if (empty($item['search_fare_type'])) {
+                    $item['search_fare_type'] = $defaultFt;
+                }
+                $fCode = strtoupper(trim((string)($item['from_code'] ?? '')));
+                $tCode = strtoupper(trim((string)($item['to_code'] ?? '')));
+                $tripIdx = isset($item['trip_index']) ? (int)$item['trip_index'] : 0;
+                $retId = isset($item['return_identifier']) ? (int)$item['return_identifier'] : 0;
+
+                if (($fCode === $toUpper && $tCode === $fromUpper) || ($fCode === $toUpper && $fCode !== $fromUpper) || $tripIdx === 1 || $retId === 1) {
+                    $item['return_identifier'] = 1;
+                    $return[] = $item;
+                } else {
+                    $item['return_identifier'] = 0;
+                    $onward[] = $item;
+                }
+            }
+            return array($onward, $return);
+        };
+
+        list($rsOnward, $rsReturn) = $splitLegs($rsResults, $rsTui, 'RS');
+        list($rtOnward, $rtReturn) = $splitLegs($rtResults, $rtTui, 'RT');
+
+        // Filter out any zero-price RT items defensively
+        $rtOnward = array_values(array_filter($rtOnward, function($it) { return (float)($it['price'] ?? 0) > 0; }));
+        $rtReturn = array_values(array_filter($rtReturn, function($it) { return (float)($it['price'] ?? 0) > 0; }));
+
+        // Build baseline one-way reference prices from RT search to validate non-TotalFare RS legs
+        $rtBaseline = array(
+            'onward_by_flight' => array(),
+            'onward_by_carrier' => array(),
+            'return_by_flight' => array(),
+            'return_by_carrier' => array()
+        );
+        foreach ($rtOnward as $it) {
+            $p = (float)($it['price'] ?? 0);
+            if ($p <= 0) continue;
+            $fnKey = strtoupper(trim((string)($it['flight_number'] ?? ''))) . '|' . substr((string)($it['departure_time'] ?? ''), 0, 5);
+            $acKey = strtoupper(trim((string)($it['airline_code'] ?? '')));
+            if (!isset($rtBaseline['onward_by_flight'][$fnKey]) || $p < $rtBaseline['onward_by_flight'][$fnKey]) {
+                $rtBaseline['onward_by_flight'][$fnKey] = $p;
+            }
+            if (!isset($rtBaseline['onward_by_carrier'][$acKey]) || $p < $rtBaseline['onward_by_carrier'][$acKey]) {
+                $rtBaseline['onward_by_carrier'][$acKey] = $p;
+            }
+        }
+        foreach ($rtReturn as $it) {
+            $p = (float)($it['price'] ?? 0);
+            if ($p <= 0) continue;
+            $fnKey = strtoupper(trim((string)($it['flight_number'] ?? ''))) . '|' . substr((string)($it['departure_time'] ?? ''), 0, 5);
+            $acKey = strtoupper(trim((string)($it['airline_code'] ?? '')));
+            if (!isset($rtBaseline['return_by_flight'][$fnKey]) || $p < $rtBaseline['return_by_flight'][$fnKey]) {
+                $rtBaseline['return_by_flight'][$fnKey] = $p;
+            }
+            if (!isset($rtBaseline['return_by_carrier'][$acKey]) || $p < $rtBaseline['return_by_carrier'][$acKey]) {
+                $rtBaseline['return_by_carrier'][$acKey] = $p;
+            }
+        }
+
+        // 1. Pair Return Special ('RS') flights
+        $rsPairs = $this->pairReturnSpecialFlights($rsOnward, $rsReturn, $rtBaseline);
+
+        // Track cheapest RS price per airline & exact flight-schedule pair to avoid showing inferior duplicate RT same-airline fares
+        $rsCarrierMin = array();
+        $rsFlightPairSeen = array();
+        foreach ($rsPairs as $rp) {
+            $ac = strtoupper((string)$rp['onward']['airline_code']);
+            $rc = strtoupper((string)$rp['return']['airline_code']);
+            if ($ac === $rc) {
+                if (!isset($rsCarrierMin[$ac]) || $rp['pair_gross'] < $rsCarrierMin[$ac]) {
+                    $rsCarrierMin[$ac] = $rp['pair_gross'];
+                }
+            }
+            $pairSig = implode('|', array(
+                strtoupper((string)$rp['onward']['flight_number']),
+                substr((string)$rp['onward']['departure_time'], 0, 5),
+                substr((string)$rp['onward']['arrival_time'], 0, 5),
+                (int)($rp['onward']['stops'] ?? 0),
+                strtoupper((string)$rp['return']['flight_number']),
+                substr((string)$rp['return']['departure_time'], 0, 5),
+                substr((string)$rp['return']['arrival_time'], 0, 5),
+                (int)($rp['return']['stops'] ?? 0)
+            ));
+            if (!isset($rsFlightPairSeen[$pairSig]) || $rp['pair_gross'] < $rsFlightPairSeen[$pairSig]) {
+                $rsFlightPairSeen[$pairSig] = $rp['pair_gross'];
+            }
+        }
+
+        // 2. Build RT fill-in pairs for airlines absent from RS or genuinely cheaper in RT + multi-airline combinations
+        $rtPairs = $this->buildRtSupplementaryPairs($rtOnward, $rtReturn, $rsCarrierMin, $rsFlightPairSeen);
+        $allRawPairs = array_merge($rsPairs, $rtPairs);
+
+        // Group into Akbar-style Combined Round-Trip Itinerary Cards
+        $pairedItineraries = $this->groupInternationalPairedItineraries($allRawPairs);
+
+        // Also provide merged onward/return lists (for custom 2-column split view or sidebar fallback)
+        $mergedOnward = $this->mergeInternationalLegList($rtOnward, $rsOnward);
+        $mergedReturn = $this->mergeInternationalLegList($rtReturn, $rsReturn);
+
+        return array(
+            'rs_tui'             => $rsTui,
+            'rt_tui'             => $rtTui,
+            'tui'                => $rtTui ?: $rsTui,
+            'paired_itineraries' => $pairedItineraries,
+            'onward'             => $mergedOnward,
+            'return'             => $mergedReturn
+        );
+    }
+
+    /**
+     * Pair Return Special ('RS') onward & return legs per Benzy Guidelines (Provider, VAC, GroupCount/ReturnIdentifier).
+     */
+    protected function pairReturnSpecialFlights($rsOnward, $rsReturn, $rtBaseline = array()) {
+        if (empty($rsOnward) || empty($rsReturn)) {
+            return array();
+        }
+
+        $hasGroupCount = false;
+        $onwardRetIds = array();
+        $returnRetIds = array();
+
+        foreach ($rsOnward as $o) {
+            if ((int)($o['group_count'] ?? 0) > 0) $hasGroupCount = true;
+            $rid = trim((string)($o['raw_return_identifier'] ?? ''));
+            if ($rid !== '') $onwardRetIds[$rid] = true;
+        }
+        foreach ($rsReturn as $r) {
+            if ((int)($r['group_count'] ?? 0) > 0) $hasGroupCount = true;
+            $rid = trim((string)($r['raw_return_identifier'] ?? ''));
+            if ($rid !== '') $returnRetIds[$rid] = true;
+        }
+
+        // Check if ReturnIdentifier holds shared non-zero pair tokens across onward & return
+        $sharedRetIds = array_diff(array_intersect(array_keys($onwardRetIds), array_keys($returnRetIds)), array('', '0'));
+        $useSharedRetId = !$hasGroupCount && count($sharedRetIds) > 0;
+
+        // Bucket return legs by airline/carrier for fast matching
+        $returnBuckets = array();
+        foreach ($rsReturn as $r) {
+            $rVac = strtoupper(trim((string)($r['vac'] ?? ($r['airline_code'] ?? ''))));
+            $rMac = strtoupper(trim((string)($r['airline_code'] ?? '')));
+            if ($rVac !== '') $returnBuckets['vac:' . $rVac][] = $r;
+            if ($rMac !== '' && $rMac !== $rVac) $returnBuckets['mac:' . $rMac][] = $r;
+        }
+
+        $pairsBySig = array();
+        foreach ($rsOnward as $o) {
+            $oVac = strtoupper(trim((string)($o['vac'] ?? ($o['airline_code'] ?? ''))));
+            $oMac = strtoupper(trim((string)($o['airline_code'] ?? '')));
+            $oProv = strtoupper(trim((string)($o['provider'] ?? '')));
+            $oGrp = (int)($o['group_count'] ?? 0);
+            $oRetId = trim((string)($o['raw_return_identifier'] ?? ''));
+
+            $candidates = array();
+            if ($oVac !== '' && !empty($returnBuckets['vac:' . $oVac])) {
+                $candidates = $returnBuckets['vac:' . $oVac];
+            } elseif ($oMac !== '' && !empty($returnBuckets['mac:' . $oMac])) {
+                $candidates = $returnBuckets['mac:' . $oMac];
+            }
+            if (empty($candidates)) {
+                continue;
+            }
+
+            foreach ($candidates as $r) {
+                $rProv = strtoupper(trim((string)($r['provider'] ?? '')));
+                if ($oProv !== '' && $rProv !== '' && $oProv !== $rProv) {
+                    continue;
+                }
+                if ($hasGroupCount) {
+                    $rGrp = (int)($r['group_count'] ?? 0);
+                    if ($oGrp > 0 && $rGrp > 0 && $oGrp !== $rGrp) {
+                        continue;
+                    }
+                } elseif ($useSharedRetId) {
+                    $rRetId = trim((string)($r['raw_return_identifier'] ?? ''));
+                    if ($oRetId !== '' && $rRetId !== '' && $oRetId !== '0' && $rRetId !== '0' && $oRetId !== $rRetId) {
+                        continue;
+                    }
+                }
+
+                // Compute RT reference sum for duplicate full-RT fare detection
+                $oFnKey = strtoupper(trim((string)($o['flight_number'] ?? ''))) . '|' . substr((string)($o['departure_time'] ?? ''), 0, 5);
+                $rFnKey = strtoupper(trim((string)($r['flight_number'] ?? ''))) . '|' . substr((string)($r['departure_time'] ?? ''), 0, 5);
+                $rtOnwardRef = $rtBaseline['onward_by_flight'][$oFnKey] ?? ($rtBaseline['onward_by_carrier'][$oMac] ?? 0.0);
+                $rtReturnRef = $rtBaseline['return_by_flight'][$rFnKey] ?? ($rtBaseline['return_by_carrier'][strtoupper(trim((string)($r['airline_code'] ?? '')))] ?? 0.0);
+                $rtRefSum = ($rtOnwardRef > 0 && $rtReturnRef > 0) ? ($rtOnwardRef + $rtReturnRef) : 0.0;
+
+                $fareInfo = $this->computeRsPairFare($o, $r, $rtRefSum);
+                if ($fareInfo['pair_gross'] <= 0) {
+                    continue;
+                }
+
+                $pairRef = !empty($o['refundable']) && !empty($r['refundable']);
+                $sig = implode('|', array(
+                    strtoupper((string)$o['flight_number']),
+                    substr((string)$o['departure_time'], 0, 5),
+                    substr((string)$o['arrival_time'], 0, 5),
+                    (int)($o['stops'] ?? 0),
+                    strtoupper((string)$r['flight_number']),
+                    substr((string)$r['departure_time'], 0, 5),
+                    substr((string)$r['arrival_time'], 0, 5),
+                    (int)($r['stops'] ?? 0),
+                    strtoupper((string)($o['FareClass'] ?? '')),
+                    strtoupper((string)($r['FareClass'] ?? '')),
+                    $pairRef ? 'R' : 'NR'
+                ));
+
+                if (!isset($pairsBySig[$sig]) || $fareInfo['pair_gross'] < $pairsBySig[$sig]['pair_gross']) {
+                    $pairsBySig[$sig] = array_merge($fareInfo, array(
+                        'search_fare_type' => 'RS',
+                        'is_multi_airline' => (strtoupper((string)$o['airline_code']) !== strtoupper((string)$r['airline_code'])),
+                        'refundable'       => $pairRef,
+                        'onward'           => $o,
+                        'return'           => $r
+                    ));
+                }
+            }
+        }
+
+        $pairs = array_values($pairsBySig);
+        usort($pairs, function($a, $b) {
+            return $a['pair_gross'] <=> $b['pair_gross'];
+        });
+        return $pairs;
+    }
+
+    /**
+     * Compute exact combined RS fare & SmartPricer per-leg amounts without double-counting full-RT TotalFare payloads.
+     */
+    public function computeRsPairFare($o, $r, $rtRefSum = 0.0) {
+        $oGross = isset($o['raw_gross_fare']) && (float)$o['raw_gross_fare'] > 0 ? (float)$o['raw_gross_fare'] : (float)($o['price'] ?? 0);
+        $rGross = isset($r['raw_gross_fare']) && (float)$r['raw_gross_fare'] > 0 ? (float)$r['raw_gross_fare'] : (float)($r['price'] ?? 0);
+        $oNet   = isset($o['raw_net_fare']) && (float)$o['raw_net_fare'] > 0 ? (float)$o['raw_net_fare'] : (float)($o['base_fare'] ?? 0);
+        $rNet   = isset($r['raw_net_fare']) && (float)$r['raw_net_fare'] > 0 ? (float)$r['raw_net_fare'] : (float)($r['base_fare'] ?? 0);
+        $oTotal = (float)($o['raw_total_fare'] ?? 0);
+        $rTotal = (float)($r['raw_total_fare'] ?? 0);
+        $explicitTotal = max($oTotal, $rTotal);
+
+        $pairGross = 0.0;
+        $pairNet = 0.0;
+        $allocOnwardGross = 0.0;
+        $allocReturnGross = 0.0;
+        $spOnwardAmt = 0.0;
+        $spReturnAmt = 0.0;
+
+        if ($explicitTotal > 0) {
+            $pairGross = $explicitTotal;
+            if ($oGross > 0 && $rGross > 0 && abs(($oGross + $rGross) - $explicitTotal) <= 15) {
+                // Split per-leg fares whose sum matches TotalFare
+                $allocOnwardGross = $oGross;
+                $allocReturnGross = $rGross;
+                $spOnwardAmt = ($oNet > 0) ? $oNet : $oGross;
+                $spReturnAmt = ($rNet > 0) ? $rNet : $rGross;
+                $pairNet = ($oNet > 0 && $rNet > 0) ? ($oNet + $rNet) : $pairGross;
+            } elseif ($oGross > 0 && abs($oGross - $explicitTotal) <= 15 && ($rGross <= 0 || abs($rGross - $explicitTotal) <= 15)) {
+                // Both (or primary) legs already carry combined TotalFare in GrossFare
+                $allocOnwardGross = round($pairGross / 2, 2);
+                $allocReturnGross = round($pairGross - $allocOnwardGross, 2);
+                $spOnwardAmt = ($oNet > 0) ? $oNet : $oGross;
+                $spReturnAmt = ($rNet > 0) ? $rNet : ($rGross > 0 ? $rGross : $spOnwardAmt);
+                if ($oNet > 0 && $rNet > 0 && ($oNet + $rNet) <= $pairGross) {
+                    $pairNet = $oNet + $rNet;
+                } elseif (max($oNet, $rNet) > 0 && max($oNet, $rNet) <= $pairGross) {
+                    $pairNet = max($oNet, $rNet);
+                } else {
+                    $pairNet = $pairGross;
+                }
+            } else {
+                $allocOnwardGross = round($pairGross / 2, 2);
+                $allocReturnGross = round($pairGross - $allocOnwardGross, 2);
+                $spOnwardAmt = ($oNet > 0) ? $oNet : ($oGross > 0 ? $oGross : $allocOnwardGross);
+                $spReturnAmt = ($rNet > 0) ? $rNet : ($rGross > 0 ? $rGross : $allocReturnGross);
+                $pairNet = ($oNet > 0 && $rNet > 0 && ($oNet + $rNet) <= $pairGross) ? ($oNet + $rNet) : (max($oNet, $rNet) > 0 && max($oNet, $rNet) <= $pairGross ? max($oNet, $rNet) : $pairGross);
+            }
+        } else {
+            if ($oGross > 0 && $rGross <= 0) {
+                $pairGross = $oGross;
+                $pairNet   = ($oNet > 0 && $oNet <= $pairGross) ? $oNet : $pairGross;
+                $allocOnwardGross = round($pairGross / 2, 2);
+                $allocReturnGross = round($pairGross - $allocOnwardGross, 2);
+                $spOnwardAmt = $pairNet;
+                $spReturnAmt = 0.0;
+            } elseif ($rGross > 0 && $oGross <= 0) {
+                $pairGross = $rGross;
+                $pairNet   = ($rNet > 0 && $rNet <= $pairGross) ? $rNet : $pairGross;
+                $allocOnwardGross = round($pairGross / 2, 2);
+                $allocReturnGross = round($pairGross - $allocOnwardGross, 2);
+                $spOnwardAmt = 0.0;
+                $spReturnAmt = $pairNet;
+            } elseif ($oGross > 0 && $rGross > 0) {
+                // Guard: if TotalFare was omitted and Benzy duplicated the combined RT price identically on both legs
+                $isDuplicateFullFare = ($rtRefSum > 0 && abs($oGross - $rGross) <= 10 && ($oGross * 2) > ($rtRefSum * 1.4) && $oGross <= ($rtRefSum * 1.15));
+                if ($isDuplicateFullFare) {
+                    $pairGross = $oGross;
+                    $pairNet   = ($oNet > 0 && $oNet <= $pairGross) ? $oNet : $pairGross;
+                    $allocOnwardGross = round($pairGross / 2, 2);
+                    $allocReturnGross = round($pairGross - $allocOnwardGross, 2);
+                    $spOnwardAmt = ($oNet > 0) ? $oNet : $oGross;
+                    $spReturnAmt = ($rNet > 0) ? $rNet : $rGross;
+                } else {
+                    $pairGross = $oGross + $rGross;
+                    $allocOnwardGross = $oGross;
+                    $allocReturnGross = $rGross;
+                    $spOnwardAmt = ($oNet > 0) ? $oNet : $oGross;
+                    $spReturnAmt = ($rNet > 0) ? $rNet : $rGross;
+                    $pairNet = ($oNet > 0 && $rNet > 0) ? ($oNet + $rNet) : $pairGross;
+                }
+            }
+        }
+
+        return array(
+            'pair_gross'         => round($pairGross, 2),
+            'pair_net'           => round($pairNet > 0 ? min($pairGross, $pairNet) : $pairGross, 2),
+            'alloc_onward_gross' => round($allocOnwardGross, 2),
+            'alloc_return_gross' => round($allocReturnGross, 2),
+            'sp_onward_amount'   => round($spOnwardAmt, 2),
+            'sp_return_amount'   => round($spReturnAmt, 2)
+        );
+    }
+
+    /**
+     * Build supplementary RT same-airline fill-ins & multi-airline pairs from RT results.
+     */
+    protected function buildRtSupplementaryPairs($rtOnward, $rtReturn, $rsCarrierMin, $rsFlightPairSeen) {
+        if (empty($rtOnward) || empty($rtReturn)) {
+            return array();
+        }
+
+        // Deduplicate RT legs per flight schedule + refundable status keeping cheapest fare
+        $dedupRtLeg = function($list, $capPerCarrier = 10) {
+            $byKey = array();
+            foreach ($list as $it) {
+                $fn = strtoupper(trim((string)($it['flight_number'] ?? '')));
+                $dep = substr((string)($it['departure_time'] ?? ''), 0, 5);
+                $arr = substr((string)($it['arrival_time'] ?? ''), 0, 5);
+                $ref = !empty($it['refundable']) ? '1' : '0';
+                $k = $fn . '|' . $dep . '|' . $arr . '|' . $ref;
+                $p = (float)($it['price'] ?? 0);
+                if ($p <= 0) continue;
+                if (!isset($byKey[$k]) || $p < (float)$byKey[$k]['price']) {
+                    $byKey[$k] = $it;
+                }
+            }
+            $all = array_values($byKey);
+            usort($all, function($a, $b) { return (float)$a['price'] <=> (float)$b['price']; });
+            $perCarrier = array();
+            $out = array();
+            foreach ($all as $it) {
+                $ac = strtoupper(trim((string)($it['airline_code'] ?? '')));
+                $perCarrier[$ac] = ($perCarrier[$ac] ?? 0) + 1;
+                if ($perCarrier[$ac] <= $capPerCarrier) {
+                    $out[] = $it;
+                }
+            }
+            return $out;
+        };
+
+        $cleanOnward = $dedupRtLeg($rtOnward, 10);
+        $cleanReturn = $dedupRtLeg($rtReturn, 10);
+
+        $rtPairs = array();
+        $multiCandidates = array();
+
+        foreach ($cleanOnward as $o) {
+            $oAc = strtoupper(trim((string)($o['airline_code'] ?? '')));
+            $oGross = (float)$o['price'];
+            $oNet = (float)($o['raw_net_fare'] ?? ($o['base_fare'] ?? $oGross));
+
+            foreach ($cleanReturn as $r) {
+                $rAc = strtoupper(trim((string)($r['airline_code'] ?? '')));
+                $rGross = (float)$r['price'];
+                $rNet = (float)($r['raw_net_fare'] ?? ($r['base_fare'] ?? $rGross));
+                $totalGross = round($oGross + $rGross, 2);
+                $totalNet = round(($oNet > 0 && $rNet > 0) ? ($oNet + $rNet) : $totalGross, 2);
+
+                $pairSig = implode('|', array(
+                    strtoupper((string)$o['flight_number']),
+                    substr((string)$o['departure_time'], 0, 5),
+                    substr((string)$o['arrival_time'], 0, 5),
+                    (int)($o['stops'] ?? 0),
+                    strtoupper((string)$r['flight_number']),
+                    substr((string)$r['departure_time'], 0, 5),
+                    substr((string)$r['arrival_time'], 0, 5),
+                    (int)($r['stops'] ?? 0)
+                ));
+                // Skip RT pair if RS already returned the same or cheaper fare for these flights
+                if (isset($rsFlightPairSeen[$pairSig]) && $rsFlightPairSeen[$pairSig] <= ($totalGross + 5)) {
+                    continue;
+                }
+
+                $pairObj = array(
+                    'pair_gross'         => $totalGross,
+                    'pair_net'           => min($totalGross, $totalNet),
+                    'alloc_onward_gross' => $oGross,
+                    'alloc_return_gross' => $rGross,
+                    'sp_onward_amount'   => $oNet > 0 ? $oNet : $oGross,
+                    'sp_return_amount'   => $rNet > 0 ? $rNet : $rGross,
+                    'search_fare_type'   => 'RT',
+                    'is_multi_airline'   => ($oAc !== $rAc),
+                    'refundable'         => (!empty($o['refundable']) && !empty($r['refundable'])),
+                    'onward'             => $o,
+                    'return'             => $r
+                );
+
+                if ($oAc === $rAc) {
+                    // Only include same-airline RT fill-in if airline has no RS coverage or this RT option beats RS min
+                    if (!isset($rsCarrierMin[$oAc]) || $totalGross < $rsCarrierMin[$oAc]) {
+                        $rtPairs[] = $pairObj;
+                    }
+                } else {
+                    $multiCandidates[] = $pairObj;
+                }
+            }
+        }
+
+        // Keep top cheapest distinct multi-airline combinations (avoid Cartesian bloat)
+        usort($multiCandidates, function($a, $b) {
+            return $a['pair_gross'] <=> $b['pair_gross'];
+        });
+        $multiPairSeen = array();
+        $multiCount = 0;
+        foreach ($multiCandidates as $mc) {
+            $mKey = strtoupper($mc['onward']['airline_code']) . '_' . strtoupper($mc['return']['airline_code']) . '_' . round($mc['pair_gross']);
+            $multiPairSeen[$mKey] = ($multiPairSeen[$mKey] ?? 0) + 1;
+            if ($multiPairSeen[$mKey] > 6) {
+                continue;
+            }
+            $rtPairs[] = $mc;
+            $multiCount++;
+            if ($multiCount >= 180) {
+                break;
+            }
+        }
+
+        return $rtPairs;
+    }
+
+    /**
+     * Group compatible paired itineraries into Akbar-style round-trip cards with selectable Onward & Return legs.
+     */
+    protected function groupInternationalPairedItineraries($rawPairs) {
+        if (empty($rawPairs)) {
+            return array();
+        }
+
+        usort($rawPairs, function($a, $b) {
+            $cmp = $a['pair_gross'] <=> $b['pair_gross'];
+            if ($cmp !== 0) return $cmp;
+            $isRsA = ($a['search_fare_type'] === 'RS') ? 0 : 1;
+            $isRsB = ($b['search_fare_type'] === 'RS') ? 0 : 1;
+            return $isRsA <=> $isRsB;
+        });
+
+        $cards = array();
+        foreach ($rawPairs as $pair) {
+            $o = $pair['onward'];
+            $r = $pair['return'];
+            $oAc = strtoupper((string)$o['airline_code']);
+            $rAc = strtoupper((string)$r['airline_code']);
+            $ft  = $pair['search_fare_type'];
+            $ref = !empty($pair['refundable']) ? '1' : '0';
+            $roundedPrice = (int)round($pair['pair_gross']);
+
+            $cardKey = implode('|', array($ft, $oAc, $rAc, $roundedPrice, $ref));
+
+            if (!isset($cards[$cardKey])) {
+                if (count($cards) >= 160) {
+                    continue;
+                }
+                $cards[$cardKey] = array(
+                    'card_id'          => 'intl_rt_' . count($cards),
+                    'search_fare_type' => $ft,
+                    'is_multi_airline' => !empty($pair['is_multi_airline']),
+                    'airline_code'     => $oAc,
+                    'airline_name'     => $o['airline_name'] ?? ($oAc . ' Airlines'),
+                    'airline_logo'     => $o['airline_logo'] ?? '',
+                    'return_airline_code' => $rAc,
+                    'return_airline_name' => $r['airline_name'] ?? ($rAc . ' Airlines'),
+                    'return_airline_logo' => $r['airline_logo'] ?? '',
+                    'pair_gross'       => $pair['pair_gross'],
+                    'pair_net'         => $pair['pair_net'],
+                    'refundable'       => !empty($pair['refundable']),
+                    'notice'           => !empty($o['notice']) ? $o['notice'] : ($r['notice'] ?? ''),
+                    'tui'              => $o['tui'] ?? ($r['tui'] ?? ''),
+                    'return_tui'       => $r['tui'] ?? ($o['tui'] ?? ''),
+                    'onward_options'   => array(),
+                    'return_options'   => array(),
+                    'valid_pairs'      => array()
+                );
+            }
+
+            $oKey = strtoupper((string)$o['flight_number']) . '_' . substr((string)$o['departure_time'], 0, 5) . '_' . substr((string)$o['arrival_time'], 0, 5) . '_' . (int)($o['stops'] ?? 0);
+            $rKey = strtoupper((string)$r['flight_number']) . '_' . substr((string)$r['departure_time'], 0, 5) . '_' . substr((string)$r['arrival_time'], 0, 5) . '_' . (int)($r['stops'] ?? 0);
+
+            if (!isset($cards[$cardKey]['onward_options'][$oKey])) {
+                $cards[$cardKey]['onward_options'][$oKey] = array(
+                    'opt_key'        => $oKey,
+                    'flight_number'  => $o['flight_number'],
+                    'airline_code'   => $oAc,
+                    'airline_name'   => $o['airline_name'],
+                    'airline_logo'   => $o['airline_logo'],
+                    'from_code'      => $o['from_code'],
+                    'to_code'        => $o['to_code'],
+                    'departure_time' => $o['departure_time'],
+                    'arrival_time'   => $o['arrival_time'],
+                    'departure_date' => $o['departure_date'] ?? '',
+                    'arrival_date'   => $o['arrival_date'] ?? '',
+                    'duration'       => $o['duration'],
+                    'stops'          => (int)($o['stops'] ?? 0),
+                    'via'            => $o['via'] ?? '',
+                    'baggage'        => $o['baggage'] ?? '15 Kg',
+                    'flight_index'   => $o['flight_index'] ?? ($oAc . '|1'),
+                    'hold'           => !empty($o['hold']),
+                    'hold_info'      => $o['hold_info'] ?? '',
+                    'fare_class'     => $o['FareClass'] ?? '',
+                    'fbc'            => $o['FBC'] ?? '',
+                    'tui'            => $o['tui'] ?? ''
+                );
+            }
+            if (!isset($cards[$cardKey]['return_options'][$rKey])) {
+                $cards[$cardKey]['return_options'][$rKey] = array(
+                    'opt_key'        => $rKey,
+                    'flight_number'  => $r['flight_number'],
+                    'airline_code'   => $rAc,
+                    'airline_name'   => $r['airline_name'],
+                    'airline_logo'   => $r['airline_logo'],
+                    'from_code'      => $r['from_code'],
+                    'to_code'        => $r['to_code'],
+                    'departure_time' => $r['departure_time'],
+                    'arrival_time'   => $r['arrival_time'],
+                    'departure_date' => $r['departure_date'] ?? '',
+                    'arrival_date'   => $r['arrival_date'] ?? '',
+                    'duration'       => $r['duration'],
+                    'stops'          => (int)($r['stops'] ?? 0),
+                    'via'            => $r['via'] ?? '',
+                    'baggage'        => $r['baggage'] ?? '15 Kg',
+                    'flight_index'   => $r['flight_index'] ?? ($rAc . '|1'),
+                    'hold'           => !empty($r['hold']),
+                    'hold_info'      => $r['hold_info'] ?? '',
+                    'fare_class'     => $r['FareClass'] ?? '',
+                    'fbc'            => $r['FBC'] ?? '',
+                    'tui'            => $r['tui'] ?? ''
+                );
+            }
+
+            $vpKey = $oKey . '||' . $rKey;
+            if (!isset($cards[$cardKey]['valid_pairs'][$vpKey]) || $pair['pair_gross'] < $cards[$cardKey]['valid_pairs'][$vpKey]['pair_gross']) {
+                $cards[$cardKey]['valid_pairs'][$vpKey] = array(
+                    'pair_gross'         => $pair['pair_gross'],
+                    'pair_net'           => $pair['pair_net'],
+                    'alloc_onward_gross' => $pair['alloc_onward_gross'],
+                    'alloc_return_gross' => $pair['alloc_return_gross'],
+                    'sp_onward_amount'   => $pair['sp_onward_amount'],
+                    'sp_return_amount'   => $pair['sp_return_amount'],
+                    'onward_index'       => $o['flight_index'] ?? ($oAc . '|1'),
+                    'return_index'       => $r['flight_index'] ?? ($rAc . '|1'),
+                    'tui'                => $o['tui'] ?? ($r['tui'] ?? ''),
+                    'return_tui'         => $r['tui'] ?? ($o['tui'] ?? '')
+                );
+            }
+        }
+
+        // Convert option maps to indexed lists and compute aggregate filter attributes per card
+        $out = array();
+        foreach ($cards as $c) {
+            $c['onward_options'] = array_values($c['onward_options']);
+            $c['return_options'] = array_values($c['return_options']);
+            $minStopsO = min(array_column($c['onward_options'], 'stops'));
+            $minStopsR = min(array_column($c['return_options'], 'stops'));
+            $c['max_stops'] = max($minStopsO, $minStopsR);
+            $c['stops']     = $c['onward_options'][0]['stops'];
+            $vias = array();
+            foreach ($c['onward_options'] as $oo) {
+                if (!empty($oo['via'])) $vias[] = strtoupper($oo['via']);
+            }
+            foreach ($c['return_options'] as $ro) {
+                if (!empty($ro['via'])) $vias[] = strtoupper($ro['via']);
+            }
+            $c['all_vias'] = array_values(array_unique($vias));
+            $c['total_duration_mins'] = $this->parseDurationMinutes($c['onward_options'][0]['duration'] ?? '02h 15m')
+                                      + $this->parseDurationMinutes($c['return_options'][0]['duration'] ?? '02h 15m');
+            $out[] = $c;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Merge primary RT leg list with any missing carriers or cheaper leg prices from RS list.
+     */
+    protected function mergeInternationalLegList($rtList, $rsList) {
+        if (empty($rtList)) return $rsList;
+        if (empty($rsList)) return $rtList;
+
+        $rtAirlines = array();
+        foreach ($rtList as $it) {
+            $ac = strtoupper(trim((string)($it['airline_code'] ?? '')));
+            if ($ac !== '') $rtAirlines[$ac] = true;
+        }
+        $merged = $rtList;
+        foreach ($rsList as $it) {
+            $p = (float)($it['price'] ?? 0);
+            $ac = strtoupper(trim((string)($it['airline_code'] ?? '')));
+            if ($p > 0 && $ac !== '' && !isset($rtAirlines[$ac])) {
+                $merged[] = $it;
+            }
+        }
+        return $merged;
+    }
+
+    /**
+     * Parse human duration string (e.g. '07h 55m') into integer minutes.
+     */
+    protected function parseDurationMinutes($durStr) {
+        preg_match('/(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?/i', (string)$durStr, $m);
+        return max(15, ((int)($m[1] ?? 0) * 60) + (int)($m[2] ?? 0));
+    }
+
+    public function smartPricer($tui, $priceHint = 5150, $index = '6E|1', $isRoundTrip = false, $from = 'DEL', $to = 'BOM', $returnPrice = 0, $returnIndex = '6E|1', $isMulticity = false, $multiTrips = array(), $tripTypeOverride = '', $returnTui = '') {
+        $token = $this->generateToken();
 
         $tripType = $isRoundTrip ? "RT" : "ON";
+        if (!empty($tripTypeOverride) && in_array(strtoupper($tripTypeOverride), array('RS', 'RT', 'ON', 'DM', 'IM'), true)) {
+            $tripType = strtoupper($tripTypeOverride);
+        }
 
         if ($isMulticity && !empty($multiTrips) && is_array($multiTrips)) {
             $trips = array();
@@ -771,7 +1696,7 @@ class BenzyFlightApi {
             foreach ($multiTrips as $mIdx => $mt) {
                 $fc = strtoupper($mt['from_code'] ?? 'DEL');
                 $tc = strtoupper($mt['to_code'] ?? 'BOM');
-                if (!in_array($fc, $domesticAirports) || !in_array($tc, $domesticAirports)) {
+                if ($this->isInternationalRoute($fc, $tc)) {
                     $hasInt = true;
                 }
                 $trips[] = array(
@@ -798,7 +1723,7 @@ class BenzyFlightApi {
                     "Amount"  => $retPrice,
                     "Index"   => $returnIndex ?: "6E|1",
                     "OrderID" => 2,
-                    "TUI"     => $tui
+                    "TUI"     => !empty($returnTui) ? $returnTui : $tui
                 );
             }
         }
@@ -820,7 +1745,7 @@ class BenzyFlightApi {
         }
 
         // Step 2: If CF returned 1601 (No Record found) or empty trips, attempt Store First (SF)
-        if (empty($res['data']['Trips']) || (isset($res['data']['Code']) && (string)$res['data']['Code'] !== '200')) {
+        if (empty($res['data']['Trips']) || (isset($res['data']['Code']) && !in_array((string)$res['data']['Code'], array('200', '1500'), true))) {
             $payload['Source'] = "SF";
             $res = $this->callApi($this->smartPricerUrl, $payload, $token, 'POST', '/flights/SmartPricer', 6);
             if (!empty($res['log_id'])) {
@@ -828,14 +1753,15 @@ class BenzyFlightApi {
             }
         }
 
-        // Step 3: Only return live data if Code is 200 AND Trips is not empty
-        if (!empty($res['data']['Trips']) && (empty($res['data']['Code']) || (string)$res['data']['Code'] === '200')) {
+        // Step 3: Only return live data if Code is 200/1500 AND Trips is not empty
+        if (!empty($res['data']['Trips']) && (empty($res['data']['Code']) || in_array((string)$res['data']['Code'], array('200', '1500'), true))) {
             return $res['data'];
         }
 
         $pricedTui = !empty($tui) ? (explode('|', $tui)[0] . '|' . substr(md5(uniqid('sp_', true)), 0, 12) . '|' . date('YmdHis')) : ('92440198-dc0b-409e-b8d8-' . substr(md5(uniqid()), 0, 12) . '|' . substr(md5(uniqid()), 0, 12) . '|' . date('YmdHis'));
         $simResponse = array(
-            "TUI"         => $pricedTui,
+            "is_simulated" => true,
+            "TUI"          => $pricedTui,
             "Code"        => "200",
             "Msg"         => array("Success"),
             "From"        => strtoupper($from ?: "DEL"),
@@ -850,7 +1776,7 @@ class BenzyFlightApi {
             "NetAmount"   => (float)($priceHint ? round($priceHint * 0.85, 2) : 4300.0),
             "GrossAmount" => (float)($priceHint ?: 5150.0),
             "InsPremium"  => 99.0,
-            "FareType"    => $isRoundTrip ? "RT" : "ON",
+            "FareType"    => $tripType,
             "Source"      => "LV",
             "Trips"       => array(
                 array(
@@ -1015,6 +1941,7 @@ class BenzyFlightApi {
         $infCount = max(0, (int)$infants);
 
         $simResponse = array(
+            "is_simulated" => true,
             "TUI"          => $newLiveTui,
             "Code"         => "200",
             "Msg"          => array("Success"),
@@ -3083,9 +4010,10 @@ class BenzyFlightApi {
         return $this->lastLog;
     }
 
-    protected function parseSearchResults($data, $tui, $isMulticity = false, $multiTrips = null) {
+    protected function parseSearchResults($data, $tui, $isMulticity = false, $multiTrips = null, $defaultSearchFareType = '') {
         $results = array();
         if (empty($data['Trips']) || !is_array($data['Trips'])) return $results;
+        $searchFareType = strtoupper(trim((string)($data['FareType'] ?? ($defaultSearchFareType ?: ''))));
 
         foreach ($data['Trips'] as $tripIdx => $trip) {
             // Handle Benzy standard 'Journey' structure
@@ -3126,21 +4054,28 @@ class BenzyFlightApi {
                     }
                     $depTime = !empty($j['DepartureTime']) ? date('H:i', strtotime($j['DepartureTime'])) : '06:00';
                     $arrTime = !empty($j['ArrivalTime']) ? date('H:i', strtotime($j['ArrivalTime'])) : '08:30';
+                    // Capture raw Benzy RS/RT pricing & pairing fields before normalization
+                    $rawGrossFare = isset($j['GrossFare']) ? (float)$j['GrossFare'] : 0.0;
+                    $rawNetFare   = isset($j['NetFare']) ? (float)$j['NetFare'] : 0.0;
+                    $rawTotalFare = isset($j['TotalFare']) ? (float)$j['TotalFare'] : 0.0;
+                    $groupCount   = isset($j['GroupCount']) ? (int)$j['GroupCount'] : 0;
+                    $rawRetId     = isset($j['ReturnIdentifier']) ? trim((string)$j['ReturnIdentifier']) : '';
+
                     // Multi-tier fare resolution according to Akbar / Benz Flight API specification
                     $grossFare = 0.0;
                     $netFare = 0.0;
 
                     // 1. Check direct GrossFare (PDF p. 22 & 25)
-                    if (isset($j['GrossFare']) && (float)$j['GrossFare'] > 0) {
-                        $grossFare = (float)$j['GrossFare'];
+                    if ($rawGrossFare > 0) {
+                        $grossFare = $rawGrossFare;
                     }
                     // 2. Check direct NetFare
-                    if (isset($j['NetFare']) && (float)$j['NetFare'] > 0) {
-                        $netFare = (float)$j['NetFare'];
+                    if ($rawNetFare > 0) {
+                        $netFare = $rawNetFare;
                     }
                     // 3. Check TotalFare (PDF p. 22 & 25)
-                    if ($grossFare <= 0 && isset($j['TotalFare']) && (float)$j['TotalFare'] > 0) {
-                        $grossFare = (float)$j['TotalFare'];
+                    if ($grossFare <= 0 && $rawTotalFare > 0) {
+                        $grossFare = $rawTotalFare;
                     }
                     // 4. Check TrendFare (PDF p. 23 & 25)
                     if ($grossFare <= 0 && isset($j['TrendFare']) && (float)$j['TrendFare'] > 0) {
@@ -3210,8 +4145,9 @@ class BenzyFlightApi {
                     }
 
                     // 9. CRITICAL SAFETY GUARD: Skip completely unpriced / 0-fare journey records!
-                    // Flights with <= 0 fare are unpriced/invalid schedule feeds that must NEVER display as ₹ 0 to users.
-                    if ($grossFare <= 0) {
+                    // For 'RS' feeds, retain a 0-gross leg transiently if it carries pairing identifiers (paired & 0-checked post-merge).
+                    $hasRsPairingId = ($searchFareType === 'RS') && (!empty($j['Index']) || $groupCount > 0 || $rawRetId !== '');
+                    if ($grossFare <= 0 && !$hasRsPairingId) {
                         continue;
                     }
 
@@ -3280,9 +4216,20 @@ class BenzyFlightApi {
                         'is_multicity' => $isMulticity,
                         'segments' => !empty($j['Segments']) ? $j['Segments'] : array(),
                         'departure_date' => !empty($j['DepartureTime']) ? date('Y-m-d', strtotime($j['DepartureTime'])) : '',
+                        'arrival_date' => !empty($j['ArrivalTime']) ? date('Y-m-d', strtotime($j['ArrivalTime'])) : '',
                         'vac' => $vacCode,
                         'mac' => $macCode ?: $airlineCode,
                         'MAC' => $macCode ?: $airlineCode,
+                        'provider' => !empty($j['Provider']) ? strtoupper(trim((string)$j['Provider'])) : $vacCode,
+                        'search_fare_type' => $searchFareType ?: ($isMulticity ? 'IM' : 'ON'),
+                        'group_count' => $groupCount,
+                        'raw_return_identifier' => $rawRetId,
+                        'raw_gross_fare' => $rawGrossFare,
+                        'raw_net_fare' => $rawNetFare,
+                        'raw_total_fare' => $rawTotalFare,
+                        'fc_group' => !empty($j['FCGroup']) ? trim((string)$j['FCGroup']) : '',
+                        'fc_type' => !empty($j['FCType']) ? trim((string)$j['FCType']) : '',
+                        'notice' => !empty($j['Notice']) ? trim((string)$j['Notice']) : '',
                         'fare_type' => !empty($j['FareType']) ? $j['FareType'] : '',
                         'FareType' => !empty($j['FareType']) ? $j['FareType'] : '',
                         'departure_terminal' => !empty($j['DepartureTerminal']) ? $j['DepartureTerminal'] : '',
@@ -3617,14 +4564,22 @@ class BenzyFlightApi {
                 $netFare = 5150.0;
             }
 
-            // Reconcile Base Fare and Tax across all trips
+            // Reconcile Base Fare and Tax across all trips (guard if RS repeated full itinerary base across both Trips)
             $totalBaseFare = $sumTripBase > 0 ? $sumTripBase : round($grossFare * 0.788);
-            $totalTax      = $sumTripTax > 0 ? $sumTripTax : max(0, $grossFare - $totalBaseFare);
+            if ($grossFare > 0 && $totalBaseFare >= $grossFare) {
+                $trip0Base = !empty($tripSummaries[0]['base_fare']) ? (float)$tripSummaries[0]['base_fare'] : 0.0;
+                $totalBaseFare = ($trip0Base > 0 && $trip0Base < $grossFare) ? $trip0Base : round($grossFare * 0.788);
+            }
+            $totalTax = $sumTripTax > 0 ? $sumTripTax : max(0, $grossFare - $totalBaseFare);
+            if ($grossFare > 0 && ($totalBaseFare + $totalTax) > ($grossFare * 1.05)) {
+                $totalTax = max(0, $grossFare - $totalBaseFare);
+            }
             $totalMarkup   = $agentMarkup;
 
-            // If root GrossAmount combines RT legs while API only returned Trips[0], include return portion in base/tax
+            // If root GrossAmount combines RT/RS legs while API only returned Trips[0], include return portion in base/tax
             $trip0Gross = !empty($tripSummaries[0]['gross']) ? (float)$tripSummaries[0]['gross'] : 0.0;
-            if (count($tripSummaries) === 1 && strtoupper((string)($data['FareType'] ?? '')) === 'RT' && $trip0Gross > 0 && $grossFare > ($trip0Gross * 1.3)) {
+            $respFareType = strtoupper((string)($data['FareType'] ?? ''));
+            if (count($tripSummaries) === 1 && in_array($respFareType, array('RT', 'RS'), true) && $trip0Gross > 0 && $grossFare > ($trip0Gross * 1.3)) {
                 $retGrossOnly  = $grossFare - $trip0Gross;
                 $retBaseOnly   = round($retGrossOnly * 0.788);
                 $retTaxOnly    = max(0, $retGrossOnly - $retBaseOnly);
@@ -3655,6 +4610,8 @@ class BenzyFlightApi {
             }
 
             return array(
+                'is_simulated'     => !empty($data['is_simulated']),
+                'has_combined_quote' => empty($data['is_simulated']) && in_array(strtoupper((string)($data['FareType'] ?? '')), array('RT', 'RS'), true) && (count($tripSummaries) >= 2 || strtoupper((string)($data['FareType'] ?? '')) === 'RS'),
                 'TUI'              => $actualTui,
                 'tui'              => $actualTui,
                 'code'             => $code,

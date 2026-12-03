@@ -21,7 +21,7 @@
     $revMarkup = (float)($markup_amount ?? ($flight['markup_amount'] ?? 0));
     $rawFlightPrice = (float)($flight['price'] ?? 5150);
     // Airline Gross Fare must NOT include franchise markup
-    $reviewPrice = max(0, $rawFlightPrice - $revMarkup);
+    $reviewPrice = !empty($flight['price_excludes_markup']) ? $rawFlightPrice : max(0, $rawFlightPrice - $revMarkup);
 
     // Calculate airline-specific base fare and itemized taxes matching Akbar Travels
     switch ($rawAirlineCode) {

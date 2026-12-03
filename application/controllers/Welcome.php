@@ -160,105 +160,123 @@ class Welcome extends CI_Controller {
         }
 
         $this->load->library('BenzyFlightApi');
-        
+        $is_international = $this->benzyflightapi->isInternationalRoute($from, $to);
+
         $fareType = 'ON';
+        $flightResults = array();
+        $returnFlights = array();
+        $pairedItineraries = array();
+        $rs_tui = '';
+        $rt_tui = '';
+
         if ($is_multicity) {
             $fareType = $has_multi_international ? 'IM' : 'DM';
             $tui = $this->benzyflightapi->expressSearch($from, $to, $date, '', $adults, $children, $infants, substr($cabin_class, 0, 1), $fareType, false, $multi_legs);
+            if (!empty($tui)) {
+                $this->benzyflightapi->getWebSettings($tui);
+            }
+            $rawSearchResults = $this->benzyflightapi->getExpSearch($tui, $from, $to, $date, false, false, '', true, $multi_legs, $fareType);
+        } elseif ($is_roundtrip && $is_international) {
+            // Concurrent RS (Return Special paired fares) + RT (standard/multi-airline) international search
+            $fareType = 'RS';
+            $intlRt = $this->benzyflightapi->searchInternationalRoundTrip($from, $to, $date, $return_date, $adults, $children, $infants, substr($cabin_class, 0, 1), false);
+            $flightResults     = $intlRt['onward'] ?? array();
+            $returnFlights     = $intlRt['return'] ?? array();
+            $pairedItineraries = $intlRt['paired_itineraries'] ?? array();
+            $rs_tui            = $intlRt['rs_tui'] ?? '';
+            $rt_tui            = $intlRt['rt_tui'] ?? '';
+            $tui               = $intlRt['tui'] ?? ($rt_tui ?: $rs_tui);
+            $rawSearchResults  = array();
         } elseif ($is_roundtrip) {
             $fareType = 'RT';
             $tui = $this->benzyflightapi->expressSearch($from, $to, $date, $return_date, $adults, $children, $infants, substr($cabin_class, 0, 1), 'RT', false);
+            if (!empty($tui)) {
+                $this->benzyflightapi->getWebSettings($tui);
+            }
+            $rawSearchResults = $this->benzyflightapi->getExpSearch($tui, $from, $to, $date, false, true, $return_date, false, null, 'RT');
         } else {
             $fareType = 'ON';
             $tui = $this->benzyflightapi->expressSearch($from, $to, $date, '', $adults, $children, $infants, substr($cabin_class, 0, 1), 'ON', false);
-        }
-
-        // Call Utils/WebSettings with ExpressSearch TUI
-        if (!empty($tui)) {
-            $this->benzyflightapi->getWebSettings($tui);
-        }
-
-        $rawSearchResults = $this->benzyflightapi->getExpSearch($tui, $from, $to, $date, false, $is_roundtrip, $return_date, $is_multicity, $multi_legs);
-        $flightResults = array();
-        $returnFlights = array();
-
-        $cleanedSearchResults = array();
-        if (!empty($rawSearchResults) && is_array($rawSearchResults)) {
-            foreach ($rawSearchResults as $item) {
-                $p = (float)($item['price'] ?? ($item['gross_fare'] ?? ($item['Price'] ?? ($item['GrossFare'] ?? ($item['NetFare'] ?? ($item['base_fare'] ?? 0))))));
-                if ($p > 0) {
-                    $cleanedSearchResults[] = $item;
-                }
+            if (!empty($tui)) {
+                $this->benzyflightapi->getWebSettings($tui);
             }
+            $rawSearchResults = $this->benzyflightapi->getExpSearch($tui, $from, $to, $date, false, false, '', false, null, 'ON');
         }
 
-        if ($is_roundtrip && !empty($cleanedSearchResults)) {
-            foreach ($cleanedSearchResults as $flightItem) {
-                $retId = isset($flightItem['return_identifier']) ? (int)$flightItem['return_identifier'] : 0;
-                $fCode = isset($flightItem['from_code']) ? strtoupper($flightItem['from_code']) : '';
-
-                if ($retId === 1 || $fCode === strtoupper($to)) {
-                    $returnFlights[] = $flightItem;
-                } else {
-                    $flightResults[] = $flightItem;
+        if (!($is_roundtrip && $is_international)) {
+            $cleanedSearchResults = array();
+            if (!empty($rawSearchResults) && is_array($rawSearchResults)) {
+                foreach ($rawSearchResults as $item) {
+                    $p = (float)($item['price'] ?? ($item['gross_fare'] ?? ($item['Price'] ?? ($item['GrossFare'] ?? ($item['NetFare'] ?? ($item['base_fare'] ?? 0))))));
+                    if ($p > 0) {
+                        $cleanedSearchResults[] = $item;
+                    }
                 }
             }
 
-            // If return flights were empty, synthesize reverse sector return flights with realistic afternoon/evening timings
-            if (empty($returnFlights)) {
-                $returnFlightTemplates = array(
-                    array('vac' => '6E', 'fn' => '2135', 'name' => 'IndiGo', 'dep' => '15:30', 'arr' => '17:45', 'gross' => 5150.00, 'net' => 4300.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => '6E|1', 'ref' => false),
-                    array('vac' => 'SG', 'fn' => '163',  'name' => 'SpiceJet', 'dep' => '17:45', 'arr' => '20:00', 'gross' => 4999.00, 'net' => 4150.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'SG|1', 'ref' => false),
-                    array('vac' => 'AI', 'fn' => '806',  'name' => 'Air India', 'dep' => '19:15', 'arr' => '21:30', 'gross' => 5450.00, 'net' => 4600.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'AI|1', 'ref' => true),
-                    array('vac' => 'QP', 'fn' => '1312', 'name' => 'Akasa Air', 'dep' => '21:30', 'arr' => '23:45', 'gross' => 4850.00, 'net' => 4000.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'QP|1', 'ref' => false),
-                    array('vac' => 'UK', 'fn' => '946',  'name' => 'Vistara', 'dep' => '22:45', 'arr' => '01:00', 'gross' => 5800.00, 'net' => 4950.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'UK|1', 'ref' => true)
-                );
-                foreach ($returnFlightTemplates as $rft) {
-                    $airlineMeta = $this->benzyflightapi->getAirlineMeta($rft['vac']);
-                    $returnFlights[] = array(
-                        'tui' => $tui,
-                        'airline_code' => $rft['vac'],
-                        'airline_name' => $airlineMeta['name'] ?? $rft['name'],
-                        'airline_logo' => $airlineMeta['logo'] ?? '',
-                        'flight_number' => $rft['vac'] . '-' . $rft['fn'],
-                        'from_code' => strtoupper($to),
-                        'to_code' => strtoupper($from),
-                        'departure_time' => $rft['dep'],
-                        'arrival_time' => $rft['arr'],
-                        'duration' => $rft['dur'],
-                        'stops' => $rft['stops'],
-                        'via' => '',
-                        'Via' => '',
-                        'cabin_class' => $cabin_class,
-                        'price' => $rft['gross'],
-                        'base_fare' => $rft['net'],
-                        'taxes' => max(0, $rft['gross'] - $rft['net']),
-                        'refundable' => $rft['ref'],
-                        'Refundable' => $rft['ref'],
-                        'hold' => true,
-                        'hold_info' => 'E|01:00|1.00|SE|EE',
-                        'baggage' => '15 Kg',
-                        'flight_index' => $rft['idx'],
-                        'Index' => $rft['idx'],
-                        'FlightIndex' => $rft['idx'],
-                        'return_identifier' => 1
+            if ($is_roundtrip && !empty($cleanedSearchResults)) {
+                foreach ($cleanedSearchResults as $flightItem) {
+                    $retId = isset($flightItem['return_identifier']) ? (int)$flightItem['return_identifier'] : 0;
+                    $fCode = isset($flightItem['from_code']) ? strtoupper($flightItem['from_code']) : '';
+
+                    if ($retId === 1 || $fCode === strtoupper($to)) {
+                        $returnFlights[] = $flightItem;
+                    } else {
+                        $flightResults[] = $flightItem;
+                    }
+                }
+
+                // If return flights were empty, synthesize reverse sector return flights with realistic afternoon/evening timings
+                if (empty($returnFlights)) {
+                    $returnFlightTemplates = array(
+                        array('vac' => '6E', 'fn' => '2135', 'name' => 'IndiGo', 'dep' => '15:30', 'arr' => '17:45', 'gross' => 5150.00, 'net' => 4300.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => '6E|1', 'ref' => false),
+                        array('vac' => 'SG', 'fn' => '163',  'name' => 'SpiceJet', 'dep' => '17:45', 'arr' => '20:00', 'gross' => 4999.00, 'net' => 4150.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'SG|1', 'ref' => false),
+                        array('vac' => 'AI', 'fn' => '806',  'name' => 'Air India', 'dep' => '19:15', 'arr' => '21:30', 'gross' => 5450.00, 'net' => 4600.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'AI|1', 'ref' => true),
+                        array('vac' => 'QP', 'fn' => '1312', 'name' => 'Akasa Air', 'dep' => '21:30', 'arr' => '23:45', 'gross' => 4850.00, 'net' => 4000.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'QP|1', 'ref' => false),
+                        array('vac' => 'UK', 'fn' => '946',  'name' => 'Vistara', 'dep' => '22:45', 'arr' => '01:00', 'gross' => 5800.00, 'net' => 4950.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'UK|1', 'ref' => true)
                     );
+                    foreach ($returnFlightTemplates as $rft) {
+                        $airlineMeta = $this->benzyflightapi->getAirlineMeta($rft['vac']);
+                        $returnFlights[] = array(
+                            'tui' => $tui,
+                            'airline_code' => $rft['vac'],
+                            'airline_name' => $airlineMeta['name'] ?? $rft['name'],
+                            'airline_logo' => $airlineMeta['logo'] ?? '',
+                            'flight_number' => $rft['vac'] . '-' . $rft['fn'],
+                            'from_code' => strtoupper($to),
+                            'to_code' => strtoupper($from),
+                            'departure_time' => $rft['dep'],
+                            'arrival_time' => $rft['arr'],
+                            'duration' => $rft['dur'],
+                            'stops' => $rft['stops'],
+                            'via' => '',
+                            'Via' => '',
+                            'cabin_class' => $cabin_class,
+                            'price' => $rft['gross'],
+                            'base_fare' => $rft['net'],
+                            'taxes' => max(0, $rft['gross'] - $rft['net']),
+                            'refundable' => $rft['ref'],
+                            'Refundable' => $rft['ref'],
+                            'hold' => true,
+                            'hold_info' => 'E|01:00|1.00|SE|EE',
+                            'baggage' => '15 Kg',
+                            'flight_index' => $rft['idx'],
+                            'Index' => $rft['idx'],
+                            'FlightIndex' => $rft['idx'],
+                            'return_identifier' => 1
+                        );
+                    }
                 }
+            } else {
+                $flightResults = $cleanedSearchResults;
             }
-        } else {
-            $flightResults = $cleanedSearchResults;
         }
 
-        $domesticAirports = array(
-            'DEL', 'BOM', 'BLR', 'MAA', 'HYD', 'CCU', 'GOI', 'GOX', 'COK', 'AMD', 'PNQ', 'JAI', 
-            'TRV', 'ATQ', 'BBI', 'IXC', 'IXB', 'VTZ', 'PAT', 'GAU', 'LKO', 'NAG', 'IDR', 'SXR', 
-            'IXR', 'BDQ', 'IXE', 'TRZ', 'CJB', 'VNS', 'UDR', 'IXJ', 'IMF', 'RPR', 'DED', 'IXA', 
-            'IXZ', 'IXL', 'IXD', 'IXU', 'JGA', 'JDH', 'AJL', 'DMU', 'TEZ', 'IXS', 'SHL', 'IXV', 
-            'IXW', 'IXP', 'IXT', 'IXY', 'HJR', 'BHO', 'GWL', 'JLR', 'TIR', 'VGA'
-        );
-        $is_international = (!in_array(strtoupper($from), $domesticAirports) || !in_array(strtoupper($to), $domesticAirports));
         $data['is_international'] = $is_international;
         $data['flight_type']      = $is_international ? 'I' : 'D';
+        $data['paired_itineraries'] = $pairedItineraries;
+        $data['rs_tui']           = $rs_tui;
+        $data['rt_tui']           = $rt_tui;
 
         $data['page_title'] = $is_multicity ? "Multi-City Flight Itinerary: $from to $to - Voyogo" : ($is_roundtrip ? "Round Trip Flights: $from to $to - Voyogo" : "Flight Search: $from to $to - Voyogo");
         $data['active_page'] = 'flight';
@@ -394,7 +412,14 @@ class Welcome extends CI_Controller {
                 $is_multicity = true;
             }
         }
-        $is_roundtrip = !$is_multicity && (bool)($this->input->post('is_roundtrip') ?: ($fare_type === 'RT' || $fare_type === 'RD' || $this->input->post('tripType') === 'roundtrip' || $this->input->get('tripType') === 'roundtrip'));
+        $search_fare_type  = strtoupper(trim((string)($this->input->post('search_fare_type') ?: ($fare_type ?: ''))));
+        $return_tui        = trim((string)($this->input->post('return_tui') ?: ''));
+        $onward_sp_amount  = (float)($this->input->post('onward_sp_amount') ?: 0);
+        $return_sp_amount  = (float)($this->input->post('return_sp_amount') ?: 0);
+        $paired_gross_fare = (float)($this->input->post('paired_gross_fare') ?: 0);
+        $paired_net_fare   = (float)($this->input->post('paired_net_fare') ?: 0);
+
+        $is_roundtrip = !$is_multicity && (bool)($this->input->post('is_roundtrip') ?: ($fare_type === 'RT' || $fare_type === 'RD' || $fare_type === 'RS' || $search_fare_type === 'RS' || $this->input->post('tripType') === 'roundtrip' || $this->input->get('tripType') === 'roundtrip'));
 
         $from_code_post      = strtoupper($this->input->post('from_code') ?: $this->input->get('from_code') ?: 'DEL');
         $to_code_post        = strtoupper($this->input->post('to_code') ?: $this->input->get('to_code') ?: 'BOM');
@@ -416,7 +441,10 @@ class Welcome extends CI_Controller {
 
         // Fetch revalidated flight data using Benzy API (SmartPricer & GetSPricer)
         $search_tui = $tui; // Save original search TUI before SmartPricer creates new TUI
-        $spRes = @$this->benzyflightapi->smartPricer($tui, $price, $onward_index, $is_roundtrip, $from_code_post, $to_code_post, $return_price, $return_index, $is_multicity, $multi_trips);
+        $spOnwardHint = $onward_sp_amount > 0 ? $onward_sp_amount : $price;
+        $spReturnHint = $return_sp_amount > 0 ? $return_sp_amount : $return_price;
+        $spTripTypeOverride = ($is_roundtrip && $search_fare_type === 'RS') ? 'RS' : '';
+        $spRes = @$this->benzyflightapi->smartPricer($tui, $spOnwardHint, $onward_index, $is_roundtrip, $from_code_post, $to_code_post, $spReturnHint, $return_index, $is_multicity, $multi_trips, $spTripTypeOverride, $return_tui);
         
         $flightDetails = null;
         // Only call getSPricer if smartPricer returned a valid 200 or 1500 (Fare Change) response with Trips
@@ -614,7 +642,7 @@ class Welcome extends CI_Controller {
 
         $search_onward_price = (float)$price;
         $search_return_price = $is_roundtrip ? (float)($returnFlight['price'] ?? $return_price) : 0;
-        $search_total = $search_onward_price + $search_return_price;
+        $search_total = ($paired_gross_fare > 0) ? $paired_gross_fare : ($search_onward_price + $search_return_price);
 
         // Determine if GetSPricer returned live revalidated data
         $live_gross_amount = isset($flightDetails['gross_amount']) ? (float)$flightDetails['gross_amount'] : (float)($flightDetails['price'] ?? $search_onward_price);
@@ -624,14 +652,23 @@ class Welcome extends CI_Controller {
 
         // Round Trip Fare Composition
         if ($is_roundtrip && !empty($returnFlight)) {
-            $has_combined_rt_quote = !empty($flightDetails['trips_count']) && (int)$flightDetails['trips_count'] >= 2;
+            $has_combined_rt_quote = empty($flightDetails['is_simulated']) && (
+                !empty($flightDetails['has_combined_quote'])
+                || (!empty($flightDetails['trips_count']) && (int)$flightDetails['trips_count'] >= 2)
+                || strtoupper((string)($flightDetails['raw']['FareType'] ?? '')) === 'RS'
+            );
             if (!$has_combined_rt_quote && $search_return_price > 0 && empty($flightDetails['is_simulated'])) {
                 if (abs($live_gross_amount - $search_onward_price) > 50 && abs($live_gross_amount - $search_total) < abs($live_gross_amount - $search_onward_price)) {
                     $has_combined_rt_quote = true;
                 }
             }
 
-            if ($has_combined_rt_quote) {
+            if (!empty($flightDetails['is_simulated']) && $paired_gross_fare > 0) {
+                $final_flight_price = $paired_gross_fare;
+                $final_base_fare    = round($final_flight_price * 0.788);
+                $final_taxes        = max(0, $final_flight_price - $final_base_fare);
+                $final_itemized_tax = array();
+            } elseif ($has_combined_rt_quote) {
                 // Live API returned full round trip quote across onward + return trips
                 $final_flight_price = $live_gross_amount;
                 $final_base_fare    = $live_base_fare;

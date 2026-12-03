@@ -3226,6 +3226,55 @@
             }
         }
     }
+
+    /* Paired International Round-Trip Cards (Akbar RS Parity) */
+    .intl-top-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+    .intl-mode-toggle { display: inline-flex; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 3px; gap: 4px; }
+    .intl-mode-btn { border: none; background: transparent; color: #475569; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 6px; cursor: pointer; transition: all 0.15s; }
+    .intl-mode-btn.active { background: #0d3470; color: #ffffff; box-shadow: 0 2px 6px rgba(13, 52, 112, 0.25); }
+    .intl-rt-list { display: flex; flex-direction: column; gap: 16px; }
+    .intl-rt-card { background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); transition: border-color 0.15s, box-shadow 0.15s; position: relative; }
+    .intl-rt-card:hover { border-color: #93c5fd; box-shadow: 0 6px 20px rgba(13, 52, 112, 0.08); }
+    .intl-best-badge { display: inline-block; background: #fef3c7; color: #b45309; font-size: 10.5px; font-weight: 800; padding: 3px 10px; border-radius: 0 0 8px 0; text-transform: uppercase; letter-spacing: 0.4px; }
+    .intl-rs-badge { display: inline-block; background: #dcfce7; color: #166534; font-size: 10.5px; font-weight: 800; padding: 3px 10px; border-radius: 0 0 8px 0; }
+    .intl-rt-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 10px; gap: 14px; flex-wrap: wrap; }
+    .intl-rt-carriers { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+    .intl-carrier-chip { display: flex; align-items: center; gap: 8px; }
+    .intl-carrier-chip img { width: 28px; height: 28px; object-fit: contain; border-radius: 4px; }
+    .intl-carrier-meta strong { display: block; font-size: 13.5px; color: #0f172a; line-height: 1.2; }
+    .intl-carrier-meta span { font-size: 11px; color: #64748b; font-weight: 600; }
+    .intl-rt-price-cta { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+    .intl-rt-price-box { text-align: right; }
+    .intl-rt-price-val { font-size: 22px; font-weight: 900; color: #0f172a; line-height: 1.1; }
+    .intl-rt-price-sub { font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 2px; }
+    .intl-btn-book { background: #dc2626; color: #ffffff; border: none; border-radius: 8px; padding: 10px 20px; font-size: 13.5px; font-weight: 800; cursor: pointer; transition: background 0.15s; white-space: nowrap; }
+    .intl-btn-book:hover { background: #b91c1c; }
+    .intl-rt-legs-grid { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid #f1f5f9; }
+    .intl-rt-leg-col { padding: 10px 16px 12px; }
+    .intl-rt-leg-col:first-child { border-right: 1px solid #e2e8f0; }
+    .intl-leg-col-hdr { font-size: 11.5px; font-weight: 700; color: #475569; background: #eff6ff; padding: 6px 10px; border-radius: 6px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .intl-leg-opt { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1.5px solid transparent; border-radius: 8px; cursor: pointer; transition: all 0.15s; margin-bottom: 6px; }
+    .intl-leg-opt:hover { background: #f8fafc; }
+    .intl-leg-opt.active { background: #eff6ff; border-color: #93c5fd; }
+    .intl-leg-opt input[type="radio"] { accent-color: #dc2626; width: 15px; height: 15px; cursor: pointer; flex-shrink: 0; }
+    .intl-leg-times { display: flex; align-items: center; justify-content: space-between; flex: 1; gap: 8px; font-size: 13px; }
+    .intl-leg-pt strong { display: block; font-size: 15px; color: #0f172a; line-height: 1.15; }
+    .intl-leg-pt span { font-size: 11px; color: #64748b; }
+    .intl-leg-mid { text-align: center; font-size: 11px; color: #64748b; min-width: 90px; }
+    .intl-leg-mid .intl-dur { font-weight: 700; color: #334155; display: block; }
+    .intl-leg-mid .intl-stops { font-size: 10.5px; color: #d97706; font-weight: 700; }
+    .intl-leg-mid .intl-stops.nonstop { color: #16a34a; }
+    .intl-more-legs-btn { background: none; border: none; color: #0284c7; font-size: 12px; font-weight: 700; cursor: pointer; padding: 2px 4px; margin-top: 2px; }
+    .intl-rt-footer { display: flex; justify-content: space-between; align-items: center; padding: 8px 18px; background: #f8fafc; border-top: 1px solid #e2e8f0; font-size: 12px; gap: 10px; flex-wrap: wrap; }
+    .intl-rt-notice { color: #334155; display: flex; align-items: center; gap: 6px; }
+    .intl-details-link { color: #0284c7; font-weight: 700; text-decoration: none; cursor: pointer; }
+    .intl-details-drawer { display: none; padding: 12px 18px; background: #f8fafc; border-top: 1px dashed #cbd5e1; font-size: 12.5px; color: #334155; }
+    @media (max-width: 768px) {
+        .intl-rt-legs-grid { grid-template-columns: 1fr; }
+        .intl-rt-leg-col:first-child { border-right: none; border-bottom: 1px solid #e2e8f0; }
+        .intl-rt-header { padding: 12px 14px; }
+        .intl-rt-price-cta { width: 100%; justify-content: space-between; margin-left: 0; }
+    }
     </style>
     
     <!-- Top Search Header Box -->
@@ -4126,7 +4175,9 @@
             </div>
             
             <?php
-            // Compute filter data from actual flights
+            $isPairedIntlRt = (!empty($is_roundtrip) && !empty($is_international) && !empty($paired_itineraries) && is_array($paired_itineraries));
+
+            // Compute filter data from actual flights (Paired International RT or Onward sectors)
             $nonStopMin = PHP_INT_MAX; $oneStopMin = PHP_INT_MAX; $twoPlusMin = PHP_INT_MAX;
             $nonStopCount = 0; $oneStopCount = 0; $twoPlusCount = 0;
             $airlineData = array();
@@ -4135,57 +4186,99 @@
             $refundableCount = 0;
             $nonRefundableCount = 0;
 
-            foreach ($onwardFlights as $flt) {
-                $p = (float)$flt['Price'];
-                if ($p <= 0) continue;
-                $pricesAll[] = $p;
-                $s = (int)$flt['Stops'];
-                $code = $flt['AirlineCode'];
-                
-                if ($s === 0) { $nonStopCount++; $nonStopMin = min($nonStopMin, $p); }
-                elseif ($s === 1) { $oneStopCount++; $oneStopMin = min($oneStopMin, $p); }
-                else { $twoPlusCount++; $twoPlusMin = min($twoPlusMin, $p); }
-                
-                if (!isset($airlineData[$code])) {
-                    $airlineData[$code] = array('name' => $flt['AirlineName'], 'logo' => $flt['AirlineLogo'], 'count' => 0, 'min' => PHP_INT_MAX);
-                }
-                $airlineData[$code]['count']++;
-                $airlineData[$code]['min'] = min($airlineData[$code]['min'], $p);
-                
-                if (!empty($flt['Refundable'])) {
-                    $refundableCount++;
-                } else {
-                    $nonRefundableCount++;
-                }
-                
-                $via = !empty($flt['via']) ? strtoupper($flt['via']) : (!empty($flt['Via']) ? strtoupper($flt['Via']) : '');
-                if ($s > 0 && !empty($via)) {
-                    $connectingAirports[$via] = ($connectingAirports[$via] ?? 0) + 1;
-                }
-            }
+            if ($isPairedIntlRt) {
+                $airlineMetaCatalog = (isset($this->benzyflightapi) && method_exists($this->benzyflightapi, 'getAirlineCatalog')) ? $this->benzyflightapi->getAirlineCatalog() : array();
+                foreach ($paired_itineraries as $pCard) {
+                    $p = (float)($pCard['pair_gross'] ?? 0);
+                    if ($p <= 0) continue;
+                    $pricesAll[] = $p;
+                    $s = (int)($pCard['max_stops'] ?? ($pCard['stops'] ?? 0));
+                    if ($s === 0) { $nonStopCount++; $nonStopMin = min($nonStopMin, $p); }
+                    elseif ($s === 1) { $oneStopCount++; $oneStopMin = min($oneStopMin, $p); }
+                    else { $twoPlusCount++; $twoPlusMin = min($twoPlusMin, $p); }
 
-            // Include Return-only airlines and return connecting hubs in Round-Trip sidebar filters
-            if (!empty($is_roundtrip) && !empty($inboundFlights)) {
-                $returnOnlyAirlines = array();
-                foreach ($inboundFlights as $rFlt) {
-                    $rp = (float)($rFlt['Price'] ?? 0);
-                    if ($rp <= 0) continue;
-                    $rCode = strtoupper($rFlt['AirlineCode'] ?? '6E');
-                    $rStops = (int)($rFlt['Stops'] ?? 0);
-                    if (!isset($airlineData[$rCode])) {
-                        if (!isset($returnOnlyAirlines[$rCode])) {
-                            $returnOnlyAirlines[$rCode] = array('name' => $rFlt['AirlineName'], 'logo' => $rFlt['AirlineLogo'], 'count' => 0, 'min' => PHP_INT_MAX);
-                        }
-                        $returnOnlyAirlines[$rCode]['count']++;
-                        $returnOnlyAirlines[$rCode]['min'] = min($returnOnlyAirlines[$rCode]['min'], $rp);
+                    if (!empty($pCard['refundable'])) {
+                        $refundableCount++;
+                    } else {
+                        $nonRefundableCount++;
                     }
-                    $rVia = !empty($rFlt['via']) ? strtoupper($rFlt['via']) : (!empty($rFlt['Via']) ? strtoupper($rFlt['Via']) : '');
-                    if ($rStops > 0 && !empty($rVia) && !isset($connectingAirports[$rVia])) {
-                        $connectingAirports[$rVia] = 1;
+
+                    $cardAirlines = array(
+                        strtoupper($pCard['airline_code'] ?? '6E') => array('name' => $pCard['airline_name'] ?? '', 'logo' => $pCard['airline_logo'] ?? ''),
+                        strtoupper($pCard['return_airline_code'] ?? ($pCard['airline_code'] ?? '6E')) => array('name' => $pCard['return_airline_name'] ?? '', 'logo' => $pCard['return_airline_logo'] ?? '')
+                    );
+                    foreach ($cardAirlines as $cCode => $cMeta) {
+                        if ($cCode === '') continue;
+                        $resolved = $resolveUiAirlineMeta($cCode, $cMeta['name'], $cMeta['logo']);
+                        if (!isset($airlineData[$cCode])) {
+                            $airlineData[$cCode] = array('name' => $resolved['name'], 'logo' => $resolved['logo'], 'count' => 0, 'min' => PHP_INT_MAX);
+                        }
+                        $airlineData[$cCode]['count']++;
+                        $airlineData[$cCode]['min'] = min($airlineData[$cCode]['min'], $p);
+                    }
+
+                    if (!empty($pCard['all_vias']) && is_array($pCard['all_vias'])) {
+                        foreach ($pCard['all_vias'] as $viaCode) {
+                            $vc = strtoupper(trim((string)$viaCode));
+                            if ($vc !== '') {
+                                $connectingAirports[$vc] = ($connectingAirports[$vc] ?? 0) + 1;
+                            }
+                        }
                     }
                 }
-                foreach ($returnOnlyAirlines as $rCode => $rInfo) {
-                    $airlineData[$rCode] = $rInfo;
+            } else {
+                foreach ($onwardFlights as $flt) {
+                    $p = (float)$flt['Price'];
+                    if ($p <= 0) continue;
+                    $pricesAll[] = $p;
+                    $s = (int)$flt['Stops'];
+                    $code = $flt['AirlineCode'];
+                    
+                    if ($s === 0) { $nonStopCount++; $nonStopMin = min($nonStopMin, $p); }
+                    elseif ($s === 1) { $oneStopCount++; $oneStopMin = min($oneStopMin, $p); }
+                    else { $twoPlusCount++; $twoPlusMin = min($twoPlusMin, $p); }
+                    
+                    if (!isset($airlineData[$code])) {
+                        $airlineData[$code] = array('name' => $flt['AirlineName'], 'logo' => $flt['AirlineLogo'], 'count' => 0, 'min' => PHP_INT_MAX);
+                    }
+                    $airlineData[$code]['count']++;
+                    $airlineData[$code]['min'] = min($airlineData[$code]['min'], $p);
+                    
+                    if (!empty($flt['Refundable'])) {
+                        $refundableCount++;
+                    } else {
+                        $nonRefundableCount++;
+                    }
+                    
+                    $via = !empty($flt['via']) ? strtoupper($flt['via']) : (!empty($flt['Via']) ? strtoupper($flt['Via']) : '');
+                    if ($s > 0 && !empty($via)) {
+                        $connectingAirports[$via] = ($connectingAirports[$via] ?? 0) + 1;
+                    }
+                }
+
+                // Include Return-only airlines and return connecting hubs in Round-Trip sidebar filters
+                if (!empty($is_roundtrip) && !empty($inboundFlights)) {
+                    $returnOnlyAirlines = array();
+                    foreach ($inboundFlights as $rFlt) {
+                        $rp = (float)($rFlt['Price'] ?? 0);
+                        if ($rp <= 0) continue;
+                        $rCode = strtoupper($rFlt['AirlineCode'] ?? '6E');
+                        $rStops = (int)($rFlt['Stops'] ?? 0);
+                        if (!isset($airlineData[$rCode])) {
+                            if (!isset($returnOnlyAirlines[$rCode])) {
+                                $returnOnlyAirlines[$rCode] = array('name' => $rFlt['AirlineName'], 'logo' => $rFlt['AirlineLogo'], 'count' => 0, 'min' => PHP_INT_MAX);
+                            }
+                            $returnOnlyAirlines[$rCode]['count']++;
+                            $returnOnlyAirlines[$rCode]['min'] = min($returnOnlyAirlines[$rCode]['min'], $rp);
+                        }
+                        $rVia = !empty($rFlt['via']) ? strtoupper($rFlt['via']) : (!empty($rFlt['Via']) ? strtoupper($rFlt['Via']) : '');
+                        if ($rStops > 0 && !empty($rVia) && !isset($connectingAirports[$rVia])) {
+                            $connectingAirports[$rVia] = 1;
+                        }
+                    }
+                    foreach ($returnOnlyAirlines as $rCode => $rInfo) {
+                        $airlineData[$rCode] = $rInfo;
+                    }
                 }
             }
 
@@ -4340,6 +4433,12 @@
             <!-- Airlines (Checkbox on Right, Unselected by Default) -->
             <div class="filter-section">
                 <h4 class="filter-title">Airlines</h4>
+                <?php if (!empty($isPairedIntlRt)): ?>
+                <label class="custom-checkbox" style="display:flex; align-items:center; gap:9px; margin-bottom:12px; padding-bottom:10px; border-bottom:1px dashed #e2e8f0; cursor:pointer;">
+                    <input type="checkbox" id="filterMultiAirline" checked onchange="applyFilters();" style="width:17px; height:17px; accent-color:#0d3470; cursor:pointer;">
+                    <span style="font-size:13px; font-weight:700; color:#0f172a;">Show Multi-Airline Itineraries</span>
+                </label>
+                <?php endif; ?>
                 <div id="airlineFilterList">
                     <?php foreach ($airlineData as $aCode => $aInfo): ?>
                     <label class="airline-filter-row" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:11px; cursor:pointer;">
@@ -5472,6 +5571,429 @@
             </div>
 
             <?php else: ?>
+            <?php if (!empty($isPairedIntlRt)): ?>
+            <!-- ========================================== -->
+            <!-- INTERNATIONAL PAIRED ROUND TRIP VIEW (RS) -->
+            <!-- ========================================== -->
+            <div class="intl-top-bar">
+                <div class="sort-tabs">
+                    <button type="button" class="sort-tab" id="intlSortBestValue" onclick="setSortTab('best_value', this);">
+                        <i class="fa-regular fa-thumbs-up" style="color:#d97706;"></i> Best Value
+                    </button>
+                    <button type="button" class="sort-tab active" id="intlSortCheapest" onclick="setSortTab('cheapest', this);">
+                        <i class="fa-solid fa-money-bill-wave" style="color:#16a34a;"></i> Cheapest
+                    </button>
+                    <button type="button" class="sort-tab" id="intlSortFastest" onclick="setSortTab('fastest', this);">
+                        <i class="fa-solid fa-stopwatch" style="color:#2563eb;"></i> Fastest
+                    </button>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <span class="flight-count" id="intlFlightCountBadge" style="font-size:13px; font-weight:700; color:#475569; background:#fff; padding:6px 14px; border-radius:20px; border:1px solid #e2e8f0;">
+                        Showing <?php echo count($paired_itineraries); ?> flights
+                    </span>
+                    <div class="intl-mode-toggle">
+                        <button type="button" class="intl-mode-btn active" id="btnModePaired" onclick="toggleIntlRtViewMode('paired')">Paired Special Fares</button>
+                        <button type="button" class="intl-mode-btn" id="btnModeSplit" onclick="toggleIntlRtViewMode('split')">Mix &amp; Match Columns</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="intl-rt-list" id="pairedIntlContainer">
+                <?php foreach ($paired_itineraries as $pIdx => $card):
+                    $oOpts = $card['onward_options'] ?? array();
+                    $rOpts = $card['return_options'] ?? array();
+                    if (empty($oOpts) || empty($rOpts)) continue;
+                    $oFirst = $oOpts[0];
+                    $rFirst = $rOpts[0];
+                    $oDepHr = (int)substr((string)$oFirst['departure_time'], 0, 2);
+                    $oDepSlot = ($oDepHr >= 5 && $oDepHr < 12) ? 'morning' : (($oDepHr >= 12 && $oDepHr < 18) ? 'afternoon' : (($oDepHr >= 18 && $oDepHr < 23) ? 'evening' : 'night'));
+                    $oArrHr = (int)substr((string)$oFirst['arrival_time'], 0, 2);
+                    $oArrSlot = ($oArrHr >= 5 && $oArrHr < 12) ? 'morning' : (($oArrHr >= 12 && $oArrHr < 18) ? 'afternoon' : (($oArrHr >= 18 && $oArrHr < 23) ? 'evening' : 'night'));
+                    $cPrice = (float)($card['pair_gross'] ?? 0);
+                    $cStops = (int)($card['max_stops'] ?? ($card['stops'] ?? 0));
+                    $cDurMins = (int)($card['total_duration_mins'] ?? 240);
+                    $cScore = $cPrice + ($cDurMins * 4);
+                    $cAirlinesStr = strtoupper($card['airline_code']) . (!empty($card['return_airline_code']) && strtoupper($card['return_airline_code']) !== strtoupper($card['airline_code']) ? (',' . strtoupper($card['return_airline_code'])) : '');
+                    $cViaStr = !empty($card['all_vias']) ? implode(',', $card['all_vias']) : '';
+                    $isRs = (($card['search_fare_type'] ?? 'RT') === 'RS');
+                ?>
+                <div class="intl-rt-card"
+                     id="intl_card_<?php echo $pIdx; ?>"
+                     data-card-index="<?php echo $pIdx; ?>"
+                     data-price="<?php echo $cPrice; ?>"
+                     data-stops="<?php echo $cStops; ?>"
+                     data-airline="<?php echo htmlspecialchars(strtoupper($card['airline_code'])); ?>"
+                     data-airlines="<?php echo htmlspecialchars($cAirlinesStr); ?>"
+                     data-multi-airline="<?php echo !empty($card['is_multi_airline']) ? '1' : '0'; ?>"
+                     data-refundable="<?php echo !empty($card['refundable']) ? '1' : '0'; ?>"
+                     data-depslot="<?php echo $oDepSlot; ?>"
+                     data-arrslot="<?php echo $oArrSlot; ?>"
+                     data-via="<?php echo htmlspecialchars($cViaStr); ?>"
+                     data-duration-mins="<?php echo $cDurMins; ?>"
+                     data-score="<?php echo $cScore; ?>"
+                     data-fare-type="<?php echo htmlspecialchars($card['search_fare_type'] ?? 'RT'); ?>">
+
+                    <?php if ($pIdx === 0): ?>
+                        <span class="intl-best-badge">Best Value</span>
+                    <?php elseif ($isRs): ?>
+                        <span class="intl-rs-badge">Return Special Fare</span>
+                    <?php endif; ?>
+
+                    <div class="intl-rt-header">
+                        <div class="intl-rt-carriers">
+                            <div class="intl-carrier-chip">
+                                <img src="<?php echo htmlspecialchars($card['airline_logo']); ?>" alt="" onerror="this.src='https://ui-avatars.com/api/?name=<?php echo urlencode($card['airline_name']); ?>&background=0d3470&color=fff';">
+                                <div class="intl-carrier-meta">
+                                    <strong><?php echo htmlspecialchars($card['airline_name']); ?></strong>
+                                    <span id="intlCardOnwardFn_<?php echo $pIdx; ?>"><?php echo htmlspecialchars($oFirst['flight_number']); ?></span>
+                                </div>
+                            </div>
+                            <i class="fa-solid fa-arrow-right-arrow-left" style="color: #94a3b8; font-size: 13px;"></i>
+                            <div class="intl-carrier-chip">
+                                <img src="<?php echo htmlspecialchars($card['return_airline_logo'] ?: $card['airline_logo']); ?>" alt="" onerror="this.src='https://ui-avatars.com/api/?name=<?php echo urlencode($card['return_airline_name'] ?: $card['airline_name']); ?>&background=0d3470&color=fff';">
+                                <div class="intl-carrier-meta">
+                                    <strong><?php echo htmlspecialchars($card['return_airline_name'] ?: $card['airline_name']); ?></strong>
+                                    <span id="intlCardReturnFn_<?php echo $pIdx; ?>"><?php echo htmlspecialchars($rFirst['flight_number']); ?></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="intl-rt-price-cta">
+                            <div class="intl-rt-price-box">
+                                <div class="intl-rt-price-val" id="intlCardPrice_<?php echo $pIdx; ?>">₹ <?php echo number_format(round($cPrice)); ?></div>
+                                <div class="intl-rt-price-sub">
+                                    <?php if (!empty($card['refundable'])): ?>
+                                        <span style="color: #16a34a;" title="Refundable">R &bull; Refundable</span>
+                                    <?php else: ?>
+                                        <span style="color: #ea580c;" title="Non-Refundable">NR &bull; Non-Refundable</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                            <button type="button" class="intl-btn-book" onclick="bookIntlPairedCard(<?php echo $pIdx; ?>);">
+                                Book Now
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="intl-rt-legs-grid">
+                        <!-- Outbound Options -->
+                        <div class="intl-rt-leg-col">
+                            <div class="intl-leg-col-hdr">
+                                <span><i class="fa-solid fa-plane-departure" style="color:#0d3470;"></i> Departure &bull; <?php echo date('D, d M', strtotime($search_query['date'])); ?></span>
+                                <span><?php echo htmlspecialchars($search_query['from_code'] . ' → ' . $search_query['to_code']); ?></span>
+                            </div>
+                            <?php foreach ($oOpts as $oIdx => $opt):
+                                $isExtraO = ($oIdx >= 2);
+                                $oNextDay = (!empty($opt['arrival_date']) && !empty($opt['departure_date']) && $opt['arrival_date'] > $opt['departure_date']);
+                            ?>
+                            <label class="intl-leg-opt <?php echo ($oIdx === 0) ? 'active' : ''; ?> <?php echo $isExtraO ? 'intl-extra-o-' . $pIdx : ''; ?>" style="<?php echo $isExtraO ? 'display:none;' : ''; ?>">
+                                <input type="radio" name="intl_onward_<?php echo $pIdx; ?>" value="<?php echo htmlspecialchars($opt['opt_key']); ?>" <?php echo ($oIdx === 0) ? 'checked' : ''; ?> onchange="onSelectIntlLeg(<?php echo $pIdx; ?>, 'onward', this);">
+                                <div class="intl-leg-times">
+                                    <div class="intl-leg-pt">
+                                        <strong><?php echo htmlspecialchars($opt['departure_time']); ?></strong>
+                                        <span><?php echo htmlspecialchars($opt['from_code']); ?> &bull; <?php echo htmlspecialchars($opt['flight_number']); ?></span>
+                                    </div>
+                                    <div class="intl-leg-mid">
+                                        <span class="intl-dur"><?php echo htmlspecialchars($opt['duration']); ?></span>
+                                        <span class="intl-stops <?php echo ((int)$opt['stops'] === 0) ? 'nonstop' : ''; ?>">
+                                            <?php echo ((int)$opt['stops'] === 0) ? 'Non Stop' : ($opt['stops'] . ' Stop' . (!empty($opt['via']) ? (', Via ' . htmlspecialchars($opt['via'])) : '')); ?>
+                                        </span>
+                                    </div>
+                                    <div class="intl-leg-pt" style="text-align: right;">
+                                        <strong><?php echo htmlspecialchars($opt['arrival_time']); ?></strong>
+                                        <span><?php echo htmlspecialchars($opt['to_code']); ?><?php echo $oNextDay ? ' (+1d)' : ''; ?></span>
+                                    </div>
+                                </div>
+                            </label>
+                            <?php endforeach; ?>
+                            <?php if (count($oOpts) > 2): ?>
+                                <button type="button" class="intl-more-legs-btn" onclick="toggleIntlExtraLegs('intl-extra-o-<?php echo $pIdx; ?>', this, <?php echo count($oOpts) - 2; ?>);">
+                                    <?php echo count($oOpts) - 2; ?> More Flights +
+                                </button>
+                            <?php endif; ?>
+                        </div>
+
+                        <!-- Return Options -->
+                        <div class="intl-rt-leg-col">
+                            <div class="intl-leg-col-hdr">
+                                <span><i class="fa-solid fa-plane-arrival" style="color:#0284c7;"></i> Return &bull; <?php echo date('D, d M', strtotime($search_query['return_date'])); ?></span>
+                                <span><?php echo htmlspecialchars($search_query['to_code'] . ' → ' . $search_query['from_code']); ?></span>
+                            </div>
+                            <?php foreach ($rOpts as $rIdx => $rOpt):
+                                $isExtraR = ($rIdx >= 2);
+                                $rNextDay = (!empty($rOpt['arrival_date']) && !empty($rOpt['departure_date']) && $rOpt['arrival_date'] > $rOpt['departure_date']);
+                            ?>
+                            <label class="intl-leg-opt <?php echo ($rIdx === 0) ? 'active' : ''; ?> <?php echo $isExtraR ? 'intl-extra-r-' . $pIdx : ''; ?>" style="<?php echo $isExtraR ? 'display:none;' : ''; ?>">
+                                <input type="radio" name="intl_return_<?php echo $pIdx; ?>" value="<?php echo htmlspecialchars($rOpt['opt_key']); ?>" <?php echo ($rIdx === 0) ? 'checked' : ''; ?> onchange="onSelectIntlLeg(<?php echo $pIdx; ?>, 'return', this);">
+                                <div class="intl-leg-times">
+                                    <div class="intl-leg-pt">
+                                        <strong><?php echo htmlspecialchars($rOpt['departure_time']); ?></strong>
+                                        <span><?php echo htmlspecialchars($rOpt['from_code']); ?> &bull; <?php echo htmlspecialchars($rOpt['flight_number']); ?></span>
+                                    </div>
+                                    <div class="intl-leg-mid">
+                                        <span class="intl-dur"><?php echo htmlspecialchars($rOpt['duration']); ?></span>
+                                        <span class="intl-stops <?php echo ((int)$rOpt['stops'] === 0) ? 'nonstop' : ''; ?>">
+                                            <?php echo ((int)$rOpt['stops'] === 0) ? 'Non Stop' : ($rOpt['stops'] . ' Stop' . (!empty($rOpt['via']) ? (', Via ' . htmlspecialchars($rOpt['via'])) : '')); ?>
+                                        </span>
+                                    </div>
+                                    <div class="intl-leg-pt" style="text-align: right;">
+                                        <strong><?php echo htmlspecialchars($rOpt['arrival_time']); ?></strong>
+                                        <span><?php echo htmlspecialchars($rOpt['to_code']); ?><?php echo $rNextDay ? ' (+1d)' : ''; ?></span>
+                                    </div>
+                                </div>
+                            </label>
+                            <?php endforeach; ?>
+                            <?php if (count($rOpts) > 2): ?>
+                                <button type="button" class="intl-more-legs-btn" onclick="toggleIntlExtraLegs('intl-extra-r-<?php echo $pIdx; ?>', this, <?php echo count($rOpts) - 2; ?>);">
+                                    <?php echo count($rOpts) - 2; ?> More Flights +
+                                </button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
+                    <div class="intl-rt-footer">
+                        <div class="intl-rt-notice">
+                            <i class="fa-solid fa-circle-info" style="color: #0284c7;"></i>
+                            <?php if (!empty($card['notice'])): ?>
+                                <span><?php echo htmlspecialchars($card['notice']); ?></span>
+                            <?php elseif (empty($card['is_multi_airline'])): ?>
+                                <span>Business/Visit/Tourist Visa Holders Are Required To Issue Single Return Ticket On Same Airline Only.</span>
+                            <?php else: ?>
+                                <span>Multi-Airline Combination (2 separate airline components). Please verify transit &amp; visa requirements.</span>
+                            <?php endif; ?>
+                        </div>
+                        <a href="javascript:void(0);" class="intl-details-link" onclick="toggleIntlCardDetails(<?php echo $pIdx; ?>, this);">+ Details</a>
+                    </div>
+
+                    <div class="intl-details-drawer" id="intlDetailsDrawer_<?php echo $pIdx; ?>">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                            <div>
+                                <strong style="color: #0d3470;">Outbound Baggage &amp; Flight:</strong>
+                                <div id="intlDetOut_<?php echo $pIdx; ?>"><?php echo htmlspecialchars($oFirst['flight_number'] . ' | Check-in: ' . ($oFirst['baggage'] ?? '15 Kg') . ' | Cabin: 7 Kg'); ?></div>
+                            </div>
+                            <div>
+                                <strong style="color: #0d3470;">Return Baggage &amp; Flight:</strong>
+                                <div id="intlDetRet_<?php echo $pIdx; ?>"><?php echo htmlspecialchars($rFirst['flight_number'] . ' | Check-in: ' . ($rFirst['baggage'] ?? '15 Kg') . ' | Cabin: 7 Kg'); ?></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <?php endforeach; ?>
+            </div>
+
+            <div class="no-filter-match" id="noFilterMatchMsg" style="display: none;">
+                <i class="fa-solid fa-plane-slash" style="font-size: 38px; color: #94a3b8; margin-bottom: 12px; display: block;"></i>
+                <h4 style="font-size: 16px; font-weight: 700; color: #1e293b; margin-bottom: 6px;">No flights match your filters</h4>
+                <p style="color: #64748b; font-size: 13px; margin-bottom: 16px;">Try adjusting your selected stops, airlines, times or price range.</p>
+                <button type="button" class="btn-modify" onclick="resetAllFilters();" style="background:#0d3470; display:inline-block; border-radius:6px; padding:8px 20px;">Clear All Filters</button>
+            </div>
+
+            <form action="<?php echo site_url('flight/review'); ?>" method="POST" id="intlPairedBookingForm" style="display:none;">
+                <input type="hidden" name="is_roundtrip" value="1">
+                <input type="hidden" name="tripType" value="roundtrip">
+                <input type="hidden" name="search_fare_type" id="ipf_search_fare_type" value="RS">
+                <input type="hidden" name="paired_gross_fare" id="ipf_paired_gross_fare" value="">
+                <input type="hidden" name="paired_net_fare" id="ipf_paired_net_fare" value="">
+                <input type="hidden" name="onward_sp_amount" id="ipf_onward_sp_amount" value="">
+                <input type="hidden" name="return_sp_amount" id="ipf_return_sp_amount" value="">
+                <input type="hidden" name="from_city" value="<?php echo htmlspecialchars($search_query['from'] ?? ''); ?>">
+                <input type="hidden" name="to_city" value="<?php echo htmlspecialchars($search_query['to'] ?? ''); ?>">
+                <input type="hidden" name="tui" id="ipf_tui" value="">
+                <input type="hidden" name="return_tui" id="ipf_return_tui" value="">
+                <input type="hidden" name="flight_id" id="ipf_flight_id" value="">
+                <input type="hidden" name="airline_name" id="ipf_airline_name" value="">
+                <input type="hidden" name="airline_logo" id="ipf_airline_logo" value="">
+                <input type="hidden" name="flight_number" id="ipf_flight_number" value="">
+                <input type="hidden" name="from_code" value="<?php echo htmlspecialchars($search_query['from_code']); ?>">
+                <input type="hidden" name="to_code" value="<?php echo htmlspecialchars($search_query['to_code']); ?>">
+                <input type="hidden" name="departure_time" id="ipf_departure_time" value="">
+                <input type="hidden" name="arrival_time" id="ipf_arrival_time" value="">
+                <input type="hidden" name="departure_date" value="<?php echo htmlspecialchars($search_query['date']); ?>">
+                <input type="hidden" name="price" id="ipf_price" value="">
+                <input type="hidden" name="flight_index" id="ipf_flight_index" value="">
+                <input type="hidden" name="duration" id="ipf_duration" value="">
+                <input type="hidden" name="stops" id="ipf_stops" value="">
+                <input type="hidden" name="via" id="ipf_via" value="">
+                <input type="hidden" name="return_airline_name" id="ipf_return_airline_name" value="">
+                <input type="hidden" name="return_airline_logo" id="ipf_return_airline_logo" value="">
+                <input type="hidden" name="return_flight_number" id="ipf_return_flight_number" value="">
+                <input type="hidden" name="return_from_code" value="<?php echo htmlspecialchars($search_query['to_code']); ?>">
+                <input type="hidden" name="return_to_code" value="<?php echo htmlspecialchars($search_query['from_code']); ?>">
+                <input type="hidden" name="return_departure_time" id="ipf_return_departure_time" value="">
+                <input type="hidden" name="return_arrival_time" id="ipf_return_arrival_time" value="">
+                <input type="hidden" name="return_date" value="<?php echo htmlspecialchars($search_query['return_date']); ?>">
+                <input type="hidden" name="return_departure_date" value="<?php echo htmlspecialchars($search_query['return_date']); ?>">
+                <input type="hidden" name="return_price" id="ipf_return_price" value="">
+                <input type="hidden" name="return_flight_index" id="ipf_return_flight_index" value="">
+                <input type="hidden" name="return_duration" id="ipf_return_duration" value="">
+                <input type="hidden" name="return_stops" id="ipf_return_stops" value="">
+                <input type="hidden" name="return_via" id="ipf_return_via" value="">
+                <input type="hidden" name="onward_fare_type" value="Retail">
+                <input type="hidden" name="return_fare_type" value="Retail">
+                <input type="hidden" name="adults" value="<?php echo (int)($search_query['adults'] ?? 1); ?>">
+                <input type="hidden" name="children" value="<?php echo (int)($search_query['children'] ?? 0); ?>">
+                <input type="hidden" name="infants" value="<?php echo (int)($search_query['infants'] ?? 0); ?>">
+                <input type="hidden" name="cabin_class" value="<?php echo htmlspecialchars($search_query['cabin_class'] ?? 'Economy'); ?>">
+                <input type="hidden" name="flight_type" value="I">
+                <input type="hidden" name="is_international" value="1">
+                <input type="hidden" name="refundable" id="ipf_refundable" value="1">
+                <input type="hidden" name="is_refundable" id="ipf_is_refundable" value="1">
+                <input type="hidden" name="onward_refundable" id="ipf_onward_refundable" value="1">
+                <input type="hidden" name="return_refundable" id="ipf_return_refundable" value="1">
+            </form>
+
+            <script>
+            const pairedIntlData = <?php echo json_encode($paired_itineraries); ?>;
+
+            window.toggleIntlExtraLegs = function(cls, btn, count) {
+                const els = document.querySelectorAll('.' + cls);
+                if (!els.length) return;
+                const open = (els[0].style.display === 'none' || els[0].style.display === '');
+                els.forEach(el => el.style.display = open ? 'flex' : 'none');
+                btn.textContent = open ? 'Show Less -' : (count + ' More Flights +');
+            };
+
+            window.toggleIntlCardDetails = function(cardIdx, link) {
+                const drawer = document.getElementById('intlDetailsDrawer_' + cardIdx);
+                if (!drawer) return;
+                const open = (drawer.style.display === 'none' || drawer.style.display === '');
+                drawer.style.display = open ? 'block' : 'none';
+                if (link) link.textContent = open ? '- Details' : '+ Details';
+            };
+
+            window.onSelectIntlLeg = function(cardIdx, sector, radio) {
+                const cardObj = pairedIntlData[cardIdx];
+                if (!cardObj) return;
+                const cardEl = document.getElementById('intl_card_' + cardIdx);
+                if (cardEl) {
+                    const nameSel = (sector === 'onward') ? ('intl_onward_' + cardIdx) : ('intl_return_' + cardIdx);
+                    cardEl.querySelectorAll('input[name="' + nameSel + '"]').forEach(rb => {
+                        const lbl = rb.closest('.intl-leg-opt');
+                        if (lbl) lbl.classList.toggle('active', rb.checked);
+                    });
+                }
+
+                const oRadio = document.querySelector('input[name="intl_onward_' + cardIdx + '"]:checked');
+                const rRadio = document.querySelector('input[name="intl_return_' + cardIdx + '"]:checked');
+                if (!oRadio || !rRadio) return;
+
+                let pairKey = oRadio.value + '||' + rRadio.value;
+                let pairMeta = cardObj.valid_pairs ? cardObj.valid_pairs[pairKey] : null;
+                if (!pairMeta && cardObj.valid_pairs) {
+                    const prefix = (sector === 'onward') ? (oRadio.value + '||') : ('||' + rRadio.value);
+                    const matchedKey = Object.keys(cardObj.valid_pairs).find(k => (sector === 'onward' ? k.startsWith(prefix) : k.endsWith(prefix)));
+                    if (matchedKey) {
+                        pairMeta = cardObj.valid_pairs[matchedKey];
+                        const parts = matchedKey.split('||');
+                        const targetName = (sector === 'onward') ? ('intl_return_' + cardIdx) : ('intl_onward_' + cardIdx);
+                        const targetVal = (sector === 'onward') ? parts[1] : parts[0];
+                        const matchRadio = document.querySelector('input[name="' + targetName + '"][value="' + CSS.escape(targetVal) + '"]');
+                        if (matchRadio) {
+                            matchRadio.checked = true;
+                            cardEl.querySelectorAll('input[name="' + targetName + '"]').forEach(rb => {
+                                const lbl = rb.closest('.intl-leg-opt');
+                                if (lbl) lbl.classList.toggle('active', rb.checked);
+                            });
+                        }
+                    }
+                }
+
+                const activeO = (cardObj.onward_options || []).find(o => o.opt_key === (document.querySelector('input[name="intl_onward_' + cardIdx + '"]:checked') || {}).value) || cardObj.onward_options[0];
+                const activeR = (cardObj.return_options || []).find(r => r.opt_key === (document.querySelector('input[name="intl_return_' + cardIdx + '"]:checked') || {}).value) || cardObj.return_options[0];
+                const priceEl = document.getElementById('intlCardPrice_' + cardIdx);
+                const fnO = document.getElementById('intlCardOnwardFn_' + cardIdx);
+                const fnR = document.getElementById('intlCardReturnFn_' + cardIdx);
+                if (activeO && fnO) fnO.textContent = activeO.flight_number;
+                if (activeR && fnR) fnR.textContent = activeR.flight_number;
+                if (pairMeta && priceEl) {
+                    priceEl.textContent = '₹ ' + Math.round(pairMeta.pair_gross).toLocaleString('en-IN');
+                    if (cardEl) cardEl.setAttribute('data-price', pairMeta.pair_gross);
+                }
+            };
+
+            window.bookIntlPairedCard = function(cardIdx) {
+                const cardObj = pairedIntlData[cardIdx];
+                if (!cardObj) return;
+                const oKey = (document.querySelector('input[name="intl_onward_' + cardIdx + '"]:checked') || {}).value || cardObj.onward_options[0].opt_key;
+                const rKey = (document.querySelector('input[name="intl_return_' + cardIdx + '"]:checked') || {}).value || cardObj.return_options[0].opt_key;
+                const activeO = (cardObj.onward_options || []).find(o => o.opt_key === oKey) || cardObj.onward_options[0];
+                const activeR = (cardObj.return_options || []).find(r => r.opt_key === rKey) || cardObj.return_options[0];
+                const pairMeta = (cardObj.valid_pairs && (cardObj.valid_pairs[oKey + '||' + rKey] || Object.values(cardObj.valid_pairs)[0])) || {
+                    pair_gross: cardObj.pair_gross,
+                    pair_net: cardObj.pair_net,
+                    alloc_onward_gross: Math.round(cardObj.pair_gross / 2),
+                    alloc_return_gross: cardObj.pair_gross - Math.round(cardObj.pair_gross / 2),
+                    sp_onward_amount: Math.round(cardObj.pair_net / 2),
+                    sp_return_amount: cardObj.pair_net - Math.round(cardObj.pair_net / 2),
+                    onward_index: activeO.flight_index,
+                    return_index: activeR.flight_index,
+                    tui: activeO.tui || cardObj.tui,
+                    return_tui: activeR.tui || cardObj.return_tui
+                };
+
+                const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+                setVal('ipf_search_fare_type', cardObj.search_fare_type || 'RS');
+                setVal('ipf_paired_gross_fare', pairMeta.pair_gross);
+                setVal('ipf_paired_net_fare', pairMeta.pair_net);
+                setVal('ipf_onward_sp_amount', pairMeta.sp_onward_amount);
+                setVal('ipf_return_sp_amount', pairMeta.sp_return_amount);
+                setVal('ipf_tui', pairMeta.tui || cardObj.tui || '');
+                setVal('ipf_return_tui', pairMeta.return_tui || cardObj.return_tui || '');
+                setVal('ipf_flight_id', pairMeta.tui || cardObj.tui || '');
+                setVal('ipf_airline_name', activeO.airline_name);
+                setVal('ipf_airline_logo', activeO.airline_logo);
+                setVal('ipf_flight_number', activeO.flight_number);
+                setVal('ipf_departure_time', activeO.departure_time);
+                setVal('ipf_arrival_time', activeO.arrival_time);
+                setVal('ipf_price', pairMeta.alloc_onward_gross);
+                setVal('ipf_flight_index', pairMeta.onward_index || activeO.flight_index || '');
+                setVal('ipf_duration', activeO.duration || '02h 15m');
+                setVal('ipf_stops', activeO.stops || 0);
+                setVal('ipf_via', activeO.via || '');
+                setVal('ipf_return_airline_name', activeR.airline_name);
+                setVal('ipf_return_airline_logo', activeR.airline_logo);
+                setVal('ipf_return_flight_number', activeR.flight_number);
+                setVal('ipf_return_departure_time', activeR.departure_time);
+                setVal('ipf_return_arrival_time', activeR.arrival_time);
+                setVal('ipf_return_price', pairMeta.alloc_return_gross);
+                setVal('ipf_return_flight_index', pairMeta.return_index || activeR.flight_index || '');
+                setVal('ipf_return_duration', activeR.duration || '02h 15m');
+                setVal('ipf_return_stops', activeR.stops || 0);
+                setVal('ipf_return_via', activeR.via || '');
+                const refFlag = cardObj.refundable ? '1' : '0';
+                setVal('ipf_refundable', refFlag);
+                setVal('ipf_is_refundable', refFlag);
+                setVal('ipf_onward_refundable', refFlag);
+                setVal('ipf_return_refundable', refFlag);
+
+                document.getElementById('intlPairedBookingForm').submit();
+            };
+
+            window.toggleIntlRtViewMode = function(mode) {
+                const pairedWrap = document.getElementById('pairedIntlContainer');
+                const splitWrap = document.getElementById('rtCustomSplitWrap');
+                const stickyBar = document.getElementById('roundTripStickyBar');
+                const btnP = document.getElementById('btnModePaired');
+                const btnS = document.getElementById('btnModeSplit');
+                if (!pairedWrap || !splitWrap) return;
+                if (mode === 'split') {
+                    pairedWrap.style.display = 'none';
+                    splitWrap.style.display = 'block';
+                    if (stickyBar) stickyBar.style.display = '';
+                    if (btnP) btnP.classList.remove('active');
+                    if (btnS) btnS.classList.add('active');
+                } else {
+                    pairedWrap.style.display = 'flex';
+                    splitWrap.style.display = 'none';
+                    if (stickyBar) stickyBar.style.display = 'none';
+                    if (btnS) btnS.classList.remove('active');
+                    if (btnP) btnP.classList.add('active');
+                }
+            };
+            </script>
+            <?php endif; ?>
+
+            <div id="rtCustomSplitWrap" style="<?php echo !empty($isPairedIntlRt) ? 'display:none;' : ''; ?>">
             <!-- ========================================== -->
             <!-- ROUND TRIP DUAL COLUMN SELECTION VIEW     -->
             <!-- ========================================== -->
@@ -5758,8 +6280,10 @@
                 </div>
             </div>
 
+            </div><!-- /#rtCustomSplitWrap -->
+
             <!-- Sticky Bottom Round Trip Action Bar (Screenshot 1 & 2) -->
-            <div id="roundTripStickyBar" class="rt-sticky-bar">
+            <div id="roundTripStickyBar" class="rt-sticky-bar" style="<?php echo !empty($isPairedIntlRt) ? 'display:none;' : ''; ?>">
                 <div class="rt-bar-inner">
                     
                     <div class="rt-bar-flights-wrap">
@@ -6253,9 +6777,9 @@
                 const tabs = document.querySelectorAll('.rt-modal-tab');
                 tabs.forEach(t => t.classList.remove('active'));
 
-                const panes = document.querySelectorAll('.rt-modal-pane');
-                panes.forEach(p => p.style.display = 'none');
+                document.querySelectorAll('.rt-modal-pane').forEach(p => p.style.display = 'none');
 
+                // Close Paired Round Trip view container wrapper when switching sectors on legacy dual column
                 if (tabKey === 'onward' || tabKey === 'return') {
                     activeRtSector = tabKey;
                     const tabBtn = document.getElementById(tabKey === 'onward' ? 'rtTabOnward' : 'rtTabReturn');
@@ -8396,6 +8920,7 @@ function setSortTab(sortType, element) {
     };
 
     sortCardContainer(document.getElementById('flightListContainer'), '.f-card');
+    sortCardContainer(document.getElementById('pairedIntlContainer'), '.intl-rt-card');
     sortCardContainer(document.getElementById('onwardFlightGroup'), '.onward-card');
     sortCardContainer(document.getElementById('returnFlightGroup'), '.return-card');
 }
@@ -8662,6 +9187,8 @@ function resetAllFilters() {
 
     // 4. Reset Airlines (All unchecked by default to show all results)
     document.querySelectorAll('.airline-checkbox').forEach(cb => cb.checked = false);
+    const multiCb = document.getElementById('filterMultiAirline');
+    if (multiCb) multiCb.checked = true;
 
     // 5. Reset Price Range Slider
     const slider = document.getElementById('priceRangeSlider');
@@ -8817,6 +9344,54 @@ function applyFilters() {
         if (typeof updateRoundTripSelection === 'function') updateRoundTripSelection();
     }
 
+    // Filter Paired International Round-Trip Cards (Akbar RS / Paired View)
+    const intlCards = document.querySelectorAll('.intl-rt-card');
+    if (intlCards.length > 0) {
+        const multiCb = document.getElementById('filterMultiAirline');
+        const showMultiAirline = multiCb ? multiCb.checked : true;
+        const hasIntlMultiStops = Array.from(intlCards).some(c => parseInt(c.getAttribute('data-stops') || 0) >= 2);
+        let intlVisibleCount = 0;
+
+        intlCards.forEach(card => {
+            const stops = parseInt(card.getAttribute('data-stops') || 0);
+            const price = parseFloat(card.getAttribute('data-price') || 0);
+            if (price <= 0) {
+                card.style.display = 'none';
+                return;
+            }
+            const airlines = (card.getAttribute('data-airlines') || '').toUpperCase().split(',').map(s => s.trim()).filter(Boolean);
+            const isMulti = card.getAttribute('data-multi-airline') === '1';
+            const depSlot = card.getAttribute('data-depslot') || 'morning';
+            const arrSlot = card.getAttribute('data-arrslot') || 'morning';
+            const isRef = card.getAttribute('data-refundable') === '1';
+            const vias = (card.getAttribute('data-via') || '').toUpperCase().split(',').map(s => s.trim()).filter(Boolean);
+
+            const matchMulti = showMultiAirline || !isMulti;
+            let matchStops = true;
+            if (selectedStopFilter === '0') matchStops = (stops === 0);
+            else if (selectedStopFilter === '1') matchStops = (stops === 1);
+            else if (selectedStopFilter === '1+' || selectedStopFilter === '2+') {
+                matchStops = hasIntlMultiStops ? (stops >= 2) : (stops >= 1);
+            }
+            const matchRef = checkRefMatch(isRef);
+            const matchDep = (selectedDepSlots.length === 0) || selectedDepSlots.includes(depSlot);
+            const matchArr = (selectedArrSlots.length === 0) || selectedArrSlots.includes(arrSlot);
+            const matchAirline = (selectedAirlines.length === 0) || airlines.some(a => selectedAirlines.includes(a));
+            const matchPrice = (price <= maxPrice);
+            const matchAirport = (selectedAirports.length === 0) || (stops > 0 && vias.some(v => selectedAirports.includes(v)));
+
+            const isMatch = matchMulti && matchStops && matchRef && matchDep && matchArr && matchAirline && matchPrice && matchAirport;
+            card.style.display = isMatch ? '' : 'none';
+            if (isMatch) intlVisibleCount++;
+        });
+
+        visibleCount = intlVisibleCount;
+        const intlBadge = document.getElementById('intlFlightCountBadge');
+        if (intlBadge) {
+            intlBadge.textContent = 'Showing ' + intlVisibleCount + ' flight' + (intlVisibleCount !== 1 ? 's' : '');
+        }
+    }
+
     // Update Live Count Badge & No-Result Message
     const countBadge = document.getElementById('flightCountBadge');
     if (countBadge) {
@@ -8825,12 +9400,13 @@ function applyFilters() {
 
     const noMatchMsg = document.getElementById('noFilterMatchMsg');
     if (noMatchMsg) {
-        noMatchMsg.style.display = (oneWayCards.length > 0 && visibleCount === 0) ? 'block' : 'none';
+        const hasAnyCards = (oneWayCards.length > 0 || intlCards.length > 0);
+        noMatchMsg.style.display = (hasAnyCards && visibleCount === 0) ? 'block' : 'none';
     }
 }
 
 // Initial sorting & filtering on page load
 document.addEventListener('DOMContentLoaded', function() {
-    setSortTab('cheapest', document.getElementById('sortCheapest'));
+    setSortTab('cheapest', document.getElementById('sortCheapest') || document.getElementById('intlSortCheapest'));
 });
 </script>
