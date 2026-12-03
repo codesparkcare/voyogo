@@ -3875,8 +3875,13 @@
                 }
 
                 $rCode = isset($rItem['airline_code']) ? strtoupper($rItem['airline_code']) : (isset($rItem['AirlineCode']) ? strtoupper($rItem['AirlineCode']) : '6E');
+                $rBase = !empty($rItem['base_fare']) ? (float)$rItem['base_fare'] : (!empty($rItem['BaseFare']) ? (float)$rItem['BaseFare'] : round($rPrice * 0.788));
+                $rTax  = (isset($rItem['taxes']) && $rItem['taxes'] !== '') ? (float)$rItem['taxes'] : ((isset($rItem['Taxes']) && $rItem['Taxes'] !== '') ? (float)$rItem['Taxes'] : max(0, $rPrice - $rBase));
+                $rStops = isset($rItem['stops']) ? (int)$rItem['stops'] : (isset($rItem['Stops']) ? (int)$rItem['Stops'] : 0);
+                $rVia = $rItem['via'] ?? ($rItem['Via'] ?? ($rStops > 0 ? '1 Stop' : ''));
                 $inboundFlights[] = array(
                     'ResultID' => (!empty($rItem['tui']) && strpos($rItem['tui'], 'FL_') !== 0) ? $rItem['tui'] : (!empty($activeSearchTui) ? $activeSearchTui : ('FL_RET_' . ($rIdx + 100))),
+                    'FlightIndex' => $rItem['FlightIndex'] ?? ($rItem['flight_index'] ?? (string)($rIdx + 1)),
                     'AirlineCode' => $rCode,
                     'AirlineName' => $rItem['airline_name'] ?? ($airlineMap[$rCode]['name'] ?? 'IndiGo'),
                     'AirlineLogo' => $rItem['airline_logo'] ?? ($airlineMap[$rCode]['logo'] ?? 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png'),
@@ -3885,10 +3890,21 @@
                     'ToCode' => $search_query['from_code'],
                     'DepartureTime' => $rItem['departure_time'] ?? '18:00',
                     'ArrivalTime' => $rItem['arrival_time'] ?? '20:15',
+                    'DepartureDate' => $rItem['DepartureDate'] ?? ($rItem['departure_date'] ?? ($search_query['return_date'] ?? '')),
                     'Duration' => $rItem['duration'] ?? '2h 15m',
-                    'Stops' => isset($rItem['stops']) ? (int)$rItem['stops'] : 0,
+                    'Stops' => $rStops,
+                    'via' => $rVia,
+                    'Via' => $rVia,
                     'Price' => $rPrice,
+                    'base_fare' => $rBase,
+                    'taxes' => $rTax,
                     'Baggage' => $rItem['checkin_baggage'] ?? $rItem['baggage'] ?? '15 Kgs',
+                    'CabinBaggage' => $rItem['cabin_baggage'] ?? '7 Kgs',
+                    'Aircraft' => $rItem['Aircraft'] ?? ($rItem['aircraft'] ?? 'Airbus A320'),
+                    'cabin_class' => $rItem['cabin_class'] ?? ($search_query['cabin_class'] ?? 'Economy'),
+                    'segments' => $rItem['segments'] ?? array(),
+                    'FareClass' => $rItem['FareClass'] ?? ($rItem['fare_class'] ?? ''),
+                    'FBC' => $rItem['FBC'] ?? ($rItem['fbc'] ?? ''),
                     'Refundable' => $isFlightRefundable($rItem),
                     'SeatsLeft' => rand(3, 9)
                 );
@@ -3903,8 +3919,10 @@
                 array('code' => 'UK', 'name' => 'Vistara', 'flight_no' => 'UK-946', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/UK.png', 'dep' => '22:45', 'arr' => '01:00', 'dur' => '2h 15m', 'stops' => 0, 'price' => 5800, 'refundable' => true)
             );
             foreach ($mockRetAirlines as $rIdx => $m) {
+                $mockBase = round($m['price'] * 0.788);
                 $inboundFlights[] = array(
                     'ResultID' => !empty($activeSearchTui) ? $activeSearchTui : ('FL_RET_' . ($rIdx + 100)),
+                    'FlightIndex' => (string)($rIdx + 1),
                     'AirlineCode' => $m['code'],
                     'AirlineName' => $m['name'],
                     'AirlineLogo' => $m['logo'],
@@ -3913,10 +3931,21 @@
                     'ToCode' => $search_query['from_code'],
                     'DepartureTime' => $m['dep'],
                     'ArrivalTime' => $m['arr'],
+                    'DepartureDate' => $search_query['return_date'] ?? '',
                     'Duration' => $m['dur'],
                     'Stops' => $m['stops'],
+                    'via' => '',
+                    'Via' => '',
                     'Price' => $m['price'],
+                    'base_fare' => $mockBase,
+                    'taxes' => max(0, $m['price'] - $mockBase),
                     'Baggage' => '15 Kgs',
+                    'CabinBaggage' => '7 Kgs',
+                    'Aircraft' => 'Airbus A320',
+                    'cabin_class' => $search_query['cabin_class'] ?? 'Economy',
+                    'segments' => array(),
+                    'FareClass' => '',
+                    'FBC' => '',
                     'Refundable' => !empty($m['refundable']),
                     'SeatsLeft' => rand(3, 9)
                 );

@@ -947,7 +947,7 @@ class BenzyFlightApi {
      * 6. Get Smart Pricer (Step 2 of Repricing)
      * Endpoint: /Flights/GetSPricer
      */
-    public function getSPricer($tui, $priceHint = 5421, $from = 'DEL', $to = 'SXR', $isRoundTrip = false) {
+    public function getSPricer($tui, $priceHint = 5421, $from = 'DEL', $to = 'SXR', $isRoundTrip = false, $adults = 1, $children = 0, $infants = 0) {
         $token = $this->generateToken();
         $payload = array(
             "TUI"      => $tui,
@@ -966,6 +966,9 @@ class BenzyFlightApi {
         $net   = (float)round($gross * 0.82, 2);
         $base  = (float)round($gross * 0.70, 2);
         $tax   = (float)round($gross - $base, 2);
+        $adtCount = max(1, (int)$adults);
+        $chdCount = max(0, (int)$children);
+        $infCount = max(0, (int)$infants);
 
         $simResponse = array(
             "TUI"          => $newLiveTui,
@@ -978,9 +981,9 @@ class BenzyFlightApi {
             "ToName"       => "Chhatrapati Shivaji |Mumbai",
             "OnwardDate"   => date('Y-m-d', strtotime('+7 days')),
             "ReturnDate"   => $isRoundTrip ? date('Y-m-d', strtotime('+12 days')) : "",
-            "ADT"          => 1,
-            "CHD"          => 0,
-            "INF"          => 0,
+            "ADT"          => $adtCount,
+            "CHD"          => $chdCount,
+            "INF"          => $infCount,
             "NetAmount"    => $net,
             "GrossAmount"  => $gross,
             "InsPremium"   => 179.00,
@@ -1105,7 +1108,11 @@ class BenzyFlightApi {
             )
         );
         $this->updateOrLogSuccess($res['log_id'] ?? 0, 'flights/GetSPricer', $this->getSPricerUrl, 'POST', $payload, $simResponse);
-        return $this->parseSingleFlightReview($simResponse, $newLiveTui);
+        $parsedFallback = $this->parseSingleFlightReview($simResponse, $newLiveTui);
+        if (is_array($parsedFallback)) {
+            $parsedFallback['is_simulated'] = true;
+        }
+        return $parsedFallback;
     }
 
     /**
@@ -3303,6 +3310,195 @@ class BenzyFlightApi {
 
         // 1. Live Benzy Structure (Trips -> Journey -> Segments -> Flight)
         if (!empty($data['Trips'][0]['Journey'][0]['Segments'][0]['Flight'])) {
+            $adtCount = isset($data['ADT']) && (int)$data['ADT'] > 0 ? (int)$data['ADT'] : 1;
+            $chdCount = isset($data['CHD']) && (int)$data['CHD'] > 0 ? (int)$data['CHD'] : 0;
+            $infCount = isset($data['INF']) && (int)$data['INF'] > 0 ? (int)$data['INF'] : 0;
+            $ptcMultipliers = array(
+                'ADT' => $adtCount,
+                'CHD' => $chdCount,
+                'INF' => $infCount
+            );
+
+            $tripSummaries = array();
+            $sumTripGross = 0.0;
+            $sumTripNet   = 0.0;
+            $sumTripBase  = 0.0;
+            $sumTripTax   = 0.0;
+            $sumTripMarkup = 0.0;
+            $sumTripComm   = 0.0;
+            $itemizedTaxes = array();
+
+            foreach ($data['Trips'] as $tIdx => $tripBlock) {
+                $tJourney = $tripBlock['Journey'][0] ?? null;
+                if (empty($tJourney['Segments'][0]['Flight'])) {
+                    continue;
+                }
+                $tSeg    = $tJourney['Segments'][0];
+                $tFlight = $tSeg['Flight'];
+                $tFares  = isset($tSeg['Fares']) ? $tSeg['Fares'] : (isset($tJourney['Fares']) ? $tJourney['Fares'] : array());
+                $tAirlineCode = !empty($tFlight['VAC']) ? $tFlight['VAC'] : (!empty($tFlight['MAC']) ? $tFlight['MAC'] : '6E');
+
+                $tGross = 0.0;
+                if (!empty($tJourney['GrossFare']) && (float)$tJourney['GrossFare'] > 0) {
+                    $tGross = (float)$tJourney['GrossFare'];
+                } elseif (!empty($tFares['GrossFare']) && (float)$tFares['GrossFare'] > 0) {
+                    $tGross = (float)$tFares['GrossFare'];
+                } elseif (!empty($tJourney['TotalFare']) && (float)$tJourney['TotalFare'] > 0) {
+                    $tGross = (float)$tJourney['TotalFare'];
+                } elseif (!empty($tJourney['TrendFare']) && (float)$tJourney['TrendFare'] > 0) {
+                    $tGross = (float)$tJourney['TrendFare'];
+                }
+
+                $tNet = 0.0;
+                if (!empty($tJourney['NetFare']) && (float)$tJourney['NetFare'] > 0) {
+                    $tNet = (float)$tJourney['NetFare'];
+                } elseif (!empty($tFares['NetFare']) && (float)$tFares['NetFare'] > 0) {
+                    $tNet = (float)$tFares['NetFare'];
+                }
+
+                $tMarkup = isset($tFares['TotalAgentMarkUp']) ? (float)$tFares['TotalAgentMarkUp'] : (isset($tJourney['TotalAgentMarkUp']) ? (float)$tJourney['TotalAgentMarkUp'] : 0.0);
+                $tComm   = isset($tFares['TotalCommission']) ? (float)$tFares['TotalCommission'] : (isset($tJourney['TotalCommission']) ? (float)$tJourney['TotalCommission'] : 0.0);
+                if ($tGross <= 0 && $tNet > 0) {
+                    $tGross = $tNet + $tMarkup + $tComm;
+                } elseif ($tNet <= 0 && $tGross > 0) {
+                    $tDeduct = $tMarkup + $tComm;
+                    $tNet = $tDeduct > 0 ? max(0, $tGross - $tDeduct) : round($tGross * 0.85, 2);
+                }
+
+                $tBase = 0.0;
+                if (isset($tFares['TotalBaseFare']) && (float)$tFares['TotalBaseFare'] > 0) {
+                    $tBase = (float)$tFares['TotalBaseFare'];
+                } elseif (isset($tJourney['TotalBaseFare']) && (float)$tJourney['TotalBaseFare'] > 0) {
+                    $tBase = (float)$tJourney['TotalBaseFare'];
+                } elseif (!empty($tFares['PTCFare']) && is_array($tFares['PTCFare'])) {
+                    $ptcBaseSum = 0.0;
+                    foreach ($tFares['PTCFare'] as $ptcItem) {
+                        $ptcCode = strtoupper(trim((string)($ptcItem['PTC'] ?? 'ADT')));
+                        $mult = $ptcMultipliers[$ptcCode] ?? 0;
+                        if ($mult > 0 && isset($ptcItem['Fare'])) {
+                            $ptcBaseSum += ((float)$ptcItem['Fare']) * $mult;
+                        }
+                    }
+                    $tBase = $ptcBaseSum;
+                }
+
+                $tTax = 0.0;
+                if (isset($tFares['TotalTax']) && (float)$tFares['TotalTax'] >= 0 && (isset($tFares['TotalBaseFare']) || isset($tFares['TotalTax']))) {
+                    $tTax = (float)$tFares['TotalTax'];
+                } elseif (isset($tJourney['TotalTax']) && (float)$tJourney['TotalTax'] >= 0) {
+                    $tTax = (float)$tJourney['TotalTax'];
+                } elseif (!empty($tFares['PTCFare']) && is_array($tFares['PTCFare'])) {
+                    $ptcTaxSum = 0.0;
+                    foreach ($tFares['PTCFare'] as $ptcItem) {
+                        $ptcCode = strtoupper(trim((string)($ptcItem['PTC'] ?? 'ADT')));
+                        $mult = $ptcMultipliers[$ptcCode] ?? 0;
+                        if ($mult > 0 && isset($ptcItem['Tax'])) {
+                            $ptcTaxSum += ((float)$ptcItem['Tax']) * $mult;
+                        }
+                    }
+                    $tTax = $ptcTaxSum;
+                }
+
+                if ($tBase <= 0 && $tGross > 0) {
+                    $tBase = round($tGross * 0.788);
+                }
+                if ($tTax <= 0 && $tGross > $tBase) {
+                    $tTax = max(0, $tGross - $tBase);
+                }
+                if ($tGross <= 0 && ($tBase + $tTax) > 0) {
+                    $tGross = $tBase + $tTax;
+                }
+
+                // Extract itemized taxes for onward trip (Trips[0]) and append summary tax row for subsequent trips
+                if ($tIdx === 0 && !empty($tFares['PTCFare']) && is_array($tFares['PTCFare'])) {
+                    $fuel = 0.0; $udf = 0.0; $psf = 0.0; $k3 = 0.0; $st = 0.0;
+                    $otherTaxesMap = array();
+                    $otherTaxesSum = 0.0;
+                    foreach ($tFares['PTCFare'] as $ptc) {
+                        $ptcCode = strtoupper(trim((string)($ptc['PTC'] ?? 'ADT')));
+                        $mult = $ptcMultipliers[$ptcCode] ?? 0;
+                        if ($mult <= 0) {
+                            continue;
+                        }
+                        $fuel += ((float)($ptc['YQ'] ?? ($ptc['YR'] ?? 0))) * $mult;
+                        $udf  += ((float)($ptc['UD'] ?? 0)) * $mult;
+                        $psf  += ((float)($ptc['PSF'] ?? 0)) * $mult;
+                        $k3   += ((float)($ptc['K3'] ?? 0)) * $mult;
+                        $st   += ((float)($ptc['ST'] ?? 0)) * $mult;
+
+                        if (!empty($ptc['OTT']) && !empty($ptc['OT'])) {
+                            $keys = explode(',', (string)$ptc['OTT']);
+                            $vals = explode(',', (string)$ptc['OT']);
+                            foreach ($keys as $kIdx => $kName) {
+                                $amt = (isset($vals[$kIdx]) ? (float)$vals[$kIdx] : 0.0) * $mult;
+                                if ($amt > 0) {
+                                    $taxTitle = trim($kName);
+                                    if (stripos($taxTitle, 'GST') !== false) {
+                                        $taxTitle = 'GST (' . $taxTitle . ')';
+                                    } elseif ($taxTitle === 'ASF') {
+                                        $taxTitle = 'Aviation Security Fee';
+                                    } elseif ($taxTitle === 'TTF') {
+                                        $taxTitle = 'Terminal Fee';
+                                    } elseif ($taxTitle === 'PHF') {
+                                        $taxTitle = 'Passenger Handling Fee';
+                                    } elseif ($taxTitle === 'CUTE') {
+                                        $taxTitle = 'User Fee (CUTE)';
+                                    }
+                                    $otherTaxesMap[$taxTitle] = ($otherTaxesMap[$taxTitle] ?? 0.0) + $amt;
+                                    $otherTaxesSum += $amt;
+                                }
+                            }
+                        }
+                    }
+
+                    if ($fuel > 0) $itemizedTaxes[] = array('name' => 'Fuel Surcharge', 'amount' => $fuel);
+                    foreach ($otherTaxesMap as $taxTitle => $taxAmt) {
+                        $itemizedTaxes[] = array('name' => $taxTitle, 'amount' => $taxAmt);
+                    }
+                    if ($udf > 0)  $itemizedTaxes[] = array('name' => 'User Dev. Fee', 'amount' => $udf);
+                    if ($psf > 0)  $itemizedTaxes[] = array('name' => 'Passenger Service Fee', 'amount' => $psf);
+                    if ($k3 > 0)   $itemizedTaxes[] = array('name' => 'K3 Tax (GST)', 'amount' => $k3);
+                    if ($st > 0)   $itemizedTaxes[] = array('name' => 'Service Tax', 'amount' => $st);
+
+                    $accounted = $fuel + $udf + $psf + $k3 + $st + $otherTaxesSum;
+                    if ($tTax > $accounted) {
+                        $itemizedTaxes[] = array('name' => 'Airline Misc / Surcharges', 'amount' => max(0, $tTax - $accounted));
+                    }
+                } elseif ($tIdx > 0 && $tTax > 0 && !empty($itemizedTaxes)) {
+                    $labelPrefix = ($tIdx === 1) ? 'Return Taxes' : ('Trip ' . ($tIdx + 1) . ' Taxes');
+                    $itemizedTaxes[] = array('name' => $labelPrefix . ' (' . $tAirlineCode . ')', 'amount' => $tTax);
+                }
+
+                $tFlightNo = !empty($tFlight['FlightNo']) ? $tFlight['FlightNo'] : '1451';
+                $tFlightNumber = (strpos($tFlightNo, $tAirlineCode) === 0) ? $tFlightNo : ($tAirlineCode . '-' . $tFlightNo);
+                $tHoldInfo = !empty($tJourney['HoldInfo']) ? (string)$tJourney['HoldInfo'] : '';
+                $tHold = isset($tJourney['Hold'])
+                    ? ($tJourney['Hold'] === true || $tJourney['Hold'] === 'true' || $tJourney['Hold'] === 1 || $tJourney['Hold'] === '1')
+                    : (!empty($tHoldInfo) && $tHoldInfo !== '0');
+
+                $tripSummaries[] = array(
+                    'airline_code'  => $tAirlineCode,
+                    'flight_number' => $tFlightNumber,
+                    'from_code'     => !empty($tFlight['DepartureCode']) ? $tFlight['DepartureCode'] : '',
+                    'to_code'       => !empty($tFlight['ArrivalCode']) ? $tFlight['ArrivalCode'] : '',
+                    'gross'         => $tGross,
+                    'net'           => $tNet,
+                    'base_fare'     => $tBase,
+                    'taxes'         => $tTax,
+                    'markup'        => $tMarkup,
+                    'refundable'    => isset($tFlight['Refundable']) && $tFlight['Refundable'] === 'Y',
+                    'hold'          => $tHold,
+                    'hold_info'     => $tHold ? $tHoldInfo : ''
+                );
+
+                $sumTripGross  += $tGross;
+                $sumTripNet    += $tNet;
+                $sumTripBase   += $tBase;
+                $sumTripTax    += $tTax;
+                $sumTripMarkup += $tMarkup;
+                $sumTripComm   += $tComm;
+            }
+
             $journey = $data['Trips'][0]['Journey'][0];
             $seg     = $journey['Segments'][0];
             $flight  = $seg['Flight'];
@@ -3311,10 +3507,12 @@ class BenzyFlightApi {
             $airlineCode = !empty($flight['VAC']) ? $flight['VAC'] : (!empty($flight['MAC']) ? $flight['MAC'] : '6E');
             $airlineDetails = $this->getAirlineMeta($airlineCode);
 
-            // Live GDS Gross & Net Amounts with multi-tier fallbacks
+            // Live GDS Gross & Net Amounts across all trips
             $grossFare = 0.0;
             if (!empty($data['GrossAmount']) && (float)$data['GrossAmount'] > 0) {
                 $grossFare = (float)$data['GrossAmount'];
+            } elseif ($sumTripGross > 0) {
+                $grossFare = $sumTripGross;
             } elseif (!empty($journey['GrossFare']) && (float)$journey['GrossFare'] > 0) {
                 $grossFare = (float)$journey['GrossFare'];
             } elseif (!empty($fares['GrossFare']) && (float)$fares['GrossFare'] > 0) {
@@ -3328,14 +3526,16 @@ class BenzyFlightApi {
             $netFare = 0.0;
             if (!empty($data['NetAmount']) && (float)$data['NetAmount'] > 0) {
                 $netFare = (float)$data['NetAmount'];
+            } elseif ($sumTripNet > 0) {
+                $netFare = $sumTripNet;
             } elseif (!empty($journey['NetFare']) && (float)$journey['NetFare'] > 0) {
                 $netFare = (float)$journey['NetFare'];
             } elseif (!empty($fares['NetFare']) && (float)$fares['NetFare'] > 0) {
                 $netFare = (float)$fares['NetFare'];
             }
 
-            $agentMarkup = isset($fares['TotalAgentMarkUp']) ? (float)$fares['TotalAgentMarkUp'] : (isset($journey['TotalAgentMarkUp']) ? (float)$journey['TotalAgentMarkUp'] : 0.0);
-            $comm = isset($fares['TotalCommission']) ? (float)$fares['TotalCommission'] : (isset($journey['TotalCommission']) ? (float)$journey['TotalCommission'] : 0.0);
+            $agentMarkup = $sumTripMarkup > 0 ? $sumTripMarkup : (isset($fares['TotalAgentMarkUp']) ? (float)$fares['TotalAgentMarkUp'] : (isset($journey['TotalAgentMarkUp']) ? (float)$journey['TotalAgentMarkUp'] : 0.0));
+            $comm        = $sumTripComm > 0 ? $sumTripComm : (isset($fares['TotalCommission']) ? (float)$fares['TotalCommission'] : (isset($journey['TotalCommission']) ? (float)$journey['TotalCommission'] : 0.0));
             if ($grossFare <= 0 && $netFare > 0) {
                 $grossFare = $netFare + ($agentMarkup + $comm);
             } elseif ($netFare <= 0 && $grossFare > 0) {
@@ -3346,55 +3546,21 @@ class BenzyFlightApi {
                 $netFare = 5150.0;
             }
 
-            // Customer Base Fare and Total Tax according to BenzFlightApis specification
-            $totalBaseFare = isset($fares['TotalBaseFare']) ? (float)$fares['TotalBaseFare'] : (isset($journey['TotalBaseFare']) ? (float)$journey['TotalBaseFare'] : (isset($fares['PTCFare'][0]['Fare']) ? (float)$fares['PTCFare'][0]['Fare'] : round($grossFare * 0.788)));
-            $totalTax      = isset($fares['TotalTax']) ? (float)$fares['TotalTax'] : (isset($journey['TotalTax']) ? (float)$journey['TotalTax'] : (isset($fares['PTCFare'][0]['Tax']) ? (float)$fares['PTCFare'][0]['Tax'] : max(0, $grossFare - $totalBaseFare)));
-            $totalMarkup   = isset($fares['TotalAgentMarkUp']) ? (float)$fares['TotalAgentMarkUp'] : 0.0;
+            // Reconcile Base Fare and Tax across all trips
+            $totalBaseFare = $sumTripBase > 0 ? $sumTripBase : round($grossFare * 0.788);
+            $totalTax      = $sumTripTax > 0 ? $sumTripTax : max(0, $grossFare - $totalBaseFare);
+            $totalMarkup   = $agentMarkup;
 
-            // Extract live itemized taxes from PTCFare
-            $itemizedTaxes = array();
-            if (!empty($fares['PTCFare'][0])) {
-                $ptc  = $fares['PTCFare'][0];
-                $fuel = (float)($ptc['YQ'] ?? ($ptc['YR'] ?? 0));
-                $udf  = (float)($ptc['UD'] ?? 0);
-                $psf  = (float)($ptc['PSF'] ?? 0);
-                $k3   = (float)($ptc['K3'] ?? 0);
-                $st   = (float)($ptc['ST'] ?? 0);
-
-                $otherTaxes = 0;
-                if (!empty($ptc['OTT']) && !empty($ptc['OT'])) {
-                    $keys = explode(',', (string)$ptc['OTT']);
-                    $vals = explode(',', (string)$ptc['OT']);
-                    foreach ($keys as $kIdx => $kName) {
-                        $amt = isset($vals[$kIdx]) ? (float)$vals[$kIdx] : 0;
-                        if ($amt > 0) {
-                            $taxTitle = trim($kName);
-                            if (stripos($taxTitle, 'GST') !== false) {
-                                $taxTitle = 'GST (' . $taxTitle . ')';
-                            } elseif ($taxTitle === 'ASF') {
-                                $taxTitle = 'Aviation Security Fee';
-                            } elseif ($taxTitle === 'TTF') {
-                                $taxTitle = 'Terminal Fee';
-                            } elseif ($taxTitle === 'PHF') {
-                                $taxTitle = 'Passenger Handling Fee';
-                            } elseif ($taxTitle === 'CUTE') {
-                                $taxTitle = 'User Fee (CUTE)';
-                            }
-                            $itemizedTaxes[] = array('name' => $taxTitle, 'amount' => $amt);
-                            $otherTaxes += $amt;
-                        }
-                    }
-                }
-
-                if ($fuel > 0) array_unshift($itemizedTaxes, array('name' => 'Fuel Surcharge', 'amount' => $fuel));
-                if ($udf > 0)  $itemizedTaxes[] = array('name' => 'User Dev. Fee', 'amount' => $udf);
-                if ($psf > 0)  $itemizedTaxes[] = array('name' => 'Passenger Service Fee', 'amount' => $psf);
-                if ($k3 > 0)   $itemizedTaxes[] = array('name' => 'K3 Tax (GST)', 'amount' => $k3);
-                if ($st > 0)   $itemizedTaxes[] = array('name' => 'Service Tax', 'amount' => $st);
-
-                $accounted = $fuel + $udf + $psf + $k3 + $st + $otherTaxes;
-                if ($totalTax > $accounted) {
-                    $itemizedTaxes[] = array('name' => 'Airline Misc / Surcharges', 'amount' => max(0, $totalTax - $accounted));
+            // If root GrossAmount combines RT legs while API only returned Trips[0], include return portion in base/tax
+            $trip0Gross = !empty($tripSummaries[0]['gross']) ? (float)$tripSummaries[0]['gross'] : 0.0;
+            if (count($tripSummaries) === 1 && strtoupper((string)($data['FareType'] ?? '')) === 'RT' && $trip0Gross > 0 && $grossFare > ($trip0Gross * 1.3)) {
+                $retGrossOnly  = $grossFare - $trip0Gross;
+                $retBaseOnly   = round($retGrossOnly * 0.788);
+                $retTaxOnly    = max(0, $retGrossOnly - $retBaseOnly);
+                $totalBaseFare = $tripSummaries[0]['base_fare'] + $retBaseOnly;
+                $totalTax      = $tripSummaries[0]['taxes'] + $retTaxOnly;
+                if (!empty($itemizedTaxes) && $retTaxOnly > 0) {
+                    $itemizedTaxes[] = array('name' => 'Return Taxes', 'amount' => $retTaxOnly);
                 }
             }
 
@@ -3418,45 +3584,50 @@ class BenzyFlightApi {
             }
 
             return array(
-                'TUI'             => $actualTui,
-                'tui'             => $actualTui,
-                'code'            => $code,
-                'is_fare_changed' => $isFareChanged,
-                'fare_change_msg' => $fareChangeMsg,
-                'airline_code'    => $airlineCode,
-                'airline_name'    => !empty($airlineDetails['name']) ? $airlineDetails['name'] : 'IndiGo',
-                'airline_logo'    => $airlineDetails['logo'],
-                'flight_number'   => $flightNumber,
-                'from_code'       => !empty($flight['DepartureCode']) ? $flight['DepartureCode'] : 'DEL',
-                'from_airport'    => !empty($flight['DepAirportName']) ? $flight['DepAirportName'] : 'Delhi Airport',
-                'from_terminal'   => !empty($flight['DepartureTerminal']) ? $flight['DepartureTerminal'] : 'Terminal 2',
-                'to_code'         => !empty($flight['ArrivalCode']) ? $flight['ArrivalCode'] : 'BOM',
-                'to_airport'      => !empty($flight['ArrAirportName']) ? $flight['ArrAirportName'] : 'Mumbai Airport',
-                'to_terminal'     => !empty($flight['ArrivalTerminal']) ? $flight['ArrivalTerminal'] : 'Terminal 1',
-                'departure_time'  => !empty($flight['DepartureTime']) ? date('H:i', strtotime($flight['DepartureTime'])) : '09:25',
-                'arrival_time'    => !empty($flight['ArrivalTime']) ? date('H:i', strtotime($flight['ArrivalTime'])) : '11:15',
-                'departure_date'  => !empty($flight['DepartureTime']) ? date('Y-m-d', strtotime($flight['DepartureTime'])) : date('Y-m-d', strtotime('+7 days')),
-                'duration'        => !empty($flight['Duration']) ? trim($flight['Duration']) : '03h 20m',
-                'stops'           => isset($journey['Stops']) ? (int)$journey['Stops'] : 0,
-                'cabin_class'     => !empty($flight['Cabin']) ? ($flight['Cabin'] == 'B' ? 'Business' : 'Economy') : 'Economy',
-                'aircraft'        => !empty($flight['AirCraft']) ? $flight['AirCraft'] : (!empty($flight['Aircraft']) ? $flight['Aircraft'] : 'BOEING'),
-                'price'           => $grossFare,
-                'base_fare'       => $totalBaseFare,
-                'total_base_fare' => $totalBaseFare,
-                'taxes'           => $totalTax,
-                'total_tax'       => $totalTax,
-                'itemized_taxes'  => $itemizedTaxes,
-                'net_amount'      => $netFare,
-                'gross_amount'    => $grossFare,
-                'agent_markup'    => $totalMarkup,
-                'checkin_baggage' => 'Adult - 15Kg',
-                'cabin_baggage'   => 'Adult - 7Kg',
-                'refundable'      => isset($flight['Refundable']) && $flight['Refundable'] === 'Y',
-                'hold'            => $isHoldFromApi,
-                'hold_info'       => $isHoldFromApi ? $holdInfoFromApi : '',
-                'rules'           => isset($data['Rules']) ? $data['Rules'] : array(),
-                'ssr'             => isset($data['SSR']) ? $data['SSR'] : array(),
-                'raw'             => $data
+                'TUI'              => $actualTui,
+                'tui'              => $actualTui,
+                'code'             => $code,
+                'is_fare_changed'  => $isFareChanged,
+                'fare_change_msg'  => $fareChangeMsg,
+                'airline_code'     => $airlineCode,
+                'airline_name'     => !empty($airlineDetails['name']) ? $airlineDetails['name'] : 'IndiGo',
+                'airline_logo'     => $airlineDetails['logo'],
+                'flight_number'    => $flightNumber,
+                'from_code'        => !empty($flight['DepartureCode']) ? $flight['DepartureCode'] : 'DEL',
+                'from_airport'     => !empty($flight['DepAirportName']) ? $flight['DepAirportName'] : 'Delhi Airport',
+                'from_terminal'    => !empty($flight['DepartureTerminal']) ? $flight['DepartureTerminal'] : 'Terminal 2',
+                'to_code'          => !empty($flight['ArrivalCode']) ? $flight['ArrivalCode'] : 'BOM',
+                'to_airport'       => !empty($flight['ArrAirportName']) ? $flight['ArrAirportName'] : 'Mumbai Airport',
+                'to_terminal'      => !empty($flight['ArrivalTerminal']) ? $flight['ArrivalTerminal'] : 'Terminal 1',
+                'departure_time'   => !empty($flight['DepartureTime']) ? date('H:i', strtotime($flight['DepartureTime'])) : '09:25',
+                'arrival_time'     => !empty($flight['ArrivalTime']) ? date('H:i', strtotime($flight['ArrivalTime'])) : '11:15',
+                'departure_date'   => !empty($flight['DepartureTime']) ? date('Y-m-d', strtotime($flight['DepartureTime'])) : date('Y-m-d', strtotime('+7 days')),
+                'duration'         => !empty($flight['Duration']) ? trim($flight['Duration']) : '03h 20m',
+                'stops'            => isset($journey['Stops']) ? (int)$journey['Stops'] : 0,
+                'cabin_class'      => !empty($flight['Cabin']) ? ($flight['Cabin'] == 'B' ? 'Business' : 'Economy') : 'Economy',
+                'aircraft'         => !empty($flight['AirCraft']) ? $flight['AirCraft'] : (!empty($flight['Aircraft']) ? $flight['Aircraft'] : 'BOEING'),
+                'price'            => $grossFare,
+                'base_fare'        => $totalBaseFare,
+                'total_base_fare'  => $totalBaseFare,
+                'taxes'            => $totalTax,
+                'total_tax'        => $totalTax,
+                'itemized_taxes'   => $itemizedTaxes,
+                'net_amount'       => $netFare,
+                'gross_amount'     => $grossFare,
+                'agent_markup'     => $totalMarkup,
+                'trips_count'      => count($tripSummaries),
+                'onward_gross'     => $tripSummaries[0]['gross'] ?? $grossFare,
+                'onward_base_fare' => $tripSummaries[0]['base_fare'] ?? $totalBaseFare,
+                'onward_taxes'     => $tripSummaries[0]['taxes'] ?? $totalTax,
+                'return_trip'      => $tripSummaries[1] ?? null,
+                'checkin_baggage'  => 'Adult - 15Kg',
+                'cabin_baggage'    => 'Adult - 7Kg',
+                'refundable'       => isset($flight['Refundable']) && $flight['Refundable'] === 'Y',
+                'hold'             => $isHoldFromApi,
+                'hold_info'        => $isHoldFromApi ? $holdInfoFromApi : '',
+                'rules'            => isset($data['Rules']) ? $data['Rules'] : array(),
+                'ssr'              => isset($data['SSR']) ? $data['SSR'] : array(),
+                'raw'              => $data
             );
         }
 
@@ -3621,7 +3792,8 @@ class BenzyFlightApi {
             'cabin_baggage' => 'Adult - 7Kg',
             'refundable' => true,
             'hold' => $isHold,
-            'hold_info' => $isHold ? 'E|02:00|0.00|SE|EE' : ''
+            'hold_info' => $isHold ? 'E|02:00|0.00|SE|EE' : '',
+            'is_simulated' => true
         );
     }
 

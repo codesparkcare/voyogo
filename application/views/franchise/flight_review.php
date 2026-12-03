@@ -108,9 +108,9 @@
         $airlineTaxes = $flight['itemized_taxes'];
     }
 
-    // Add Return Flight Fare if Round Trip
+    // Add Return Flight Fare if Round Trip (only when SmartPricer didn't already include return leg)
     $retReviewPrice = (!empty($is_roundtrip) && !empty($return_flight['price'])) ? (float)$return_flight['price'] : 0;
-    if ($retReviewPrice > 0) {
+    if ($retReviewPrice > 0 && empty($flight['includes_return_fare'])) {
         $rawRetCode = strtoupper(substr($return_flight['flight_number'] ?? '', 0, 2));
         if (strpos($rawRetCode, '-') !== false) {
             $rawRetCode = explode('-', $return_flight['flight_number'])[0];
@@ -1281,14 +1281,23 @@
                         </div>
 
                         <?php 
+                        $viewPaxCount = max(1, (int)($total_travelers_review ?? ($total_travelers ?? ((int)($adults ?? 1) + (int)($children ?? 0) + (int)($infants ?? 0)))));
                         $onwardTiers = !empty($onward_fare_tiers) ? $onward_fare_tiers : array();
                         if (empty($onwardTiers) && isset($this->benzyflightapi)) {
-                            $onwardTiers = $this->benzyflightapi->getDynamicFareTiers($flight['airline_code'] ?? '6E', $fBaseFare, $fTaxes, $fare_rules ?? array(), $flight['inclusions'] ?? array(), $ssr ?? array());
+                            $onwardTotalVal  = !empty($flight['onward_gross']) ? (float)$flight['onward_gross'] : ((!empty($return_flight) && !empty($flight['includes_return_fare'])) ? max(0, ($fBaseFare + $fTaxes) - $retReviewPrice) : ($fBaseFare + $fTaxes));
+                            $onwardPerPaxVal = round($onwardTotalVal / $viewPaxCount);
+                            $onwardTotalBase = !empty($flight['onward_base_fare']) ? (float)$flight['onward_base_fare'] : ((!empty($return_flight) && !empty($flight['includes_return_fare'])) ? round($onwardTotalVal * 0.788) : $fBaseFare);
+                            $onwardBaseVal   = round($onwardTotalBase / $viewPaxCount);
+                            $onwardTaxVal    = max(0, $onwardPerPaxVal - $onwardBaseVal);
+                            $onwardTiers = $this->benzyflightapi->getDynamicFareTiers($flight['airline_code'] ?? '6E', $onwardBaseVal, $onwardTaxVal, $fare_rules ?? array(), $flight['inclusions'] ?? array(), $ssr ?? array());
                         }
                         $returnTiers = !empty($return_fare_tiers) ? $return_fare_tiers : array();
                         if (empty($returnTiers) && !empty($return_flight) && isset($this->benzyflightapi)) {
-                            $retBaseVal = round($retReviewPrice * 0.788);
-                            $retTaxVal  = max(0, $retReviewPrice - $retBaseVal);
+                            $retTotalVal   = (!empty($flight['return_trip']) && (!empty($flight['return_trip']['gross']) || !empty($flight['return_trip']['gross_fare']))) ? (float)($flight['return_trip']['gross'] ?? $flight['return_trip']['gross_fare']) : (float)$retReviewPrice;
+                            $retPerPaxVal  = round($retTotalVal / $viewPaxCount);
+                            $retTotalBase  = (!empty($flight['return_trip']) && !empty($flight['return_trip']['base_fare'])) ? (float)$flight['return_trip']['base_fare'] : round($retTotalVal * 0.788);
+                            $retBaseVal    = round($retTotalBase / $viewPaxCount);
+                            $retTaxVal     = max(0, $retPerPaxVal - $retBaseVal);
                             $returnTiers = $this->benzyflightapi->getDynamicFareTiers($return_flight['airline_code'] ?? '6E', $retBaseVal, $retTaxVal, $fare_rules ?? array(), array(), $ssr ?? array());
                         }
                         ?>

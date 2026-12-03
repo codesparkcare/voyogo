@@ -419,12 +419,12 @@ class Welcome extends CI_Controller {
         $spRes = @$this->benzyflightapi->smartPricer($tui, $price, $onward_index, $is_roundtrip, $from_code_post, $to_code_post, $return_price, $return_index, $is_multicity, $multi_trips);
         
         $flightDetails = null;
-        // Only call getSPricer if smartPricer returned a valid 200 response with Trips
-        if (!empty($spRes) && (empty($spRes['Code']) || (string)$spRes['Code'] === '200') && !empty($spRes['Trips'])) {
+        // Only call getSPricer if smartPricer returned a valid 200 or 1500 (Fare Change) response with Trips
+        if (!empty($spRes) && (empty($spRes['Code']) || in_array((string)$spRes['Code'], array('200', '1500'), true)) && !empty($spRes['Trips'])) {
             if (!empty($spRes['TUI'])) {
                 $tui = $spRes['TUI'];
             }
-            $flightDetails = $this->benzyflightapi->getSPricer($tui, $price, $from_code_post, $to_code_post, $is_roundtrip);
+            $flightDetails = $this->benzyflightapi->getSPricer($tui, $price, $from_code_post, $to_code_post, $is_roundtrip, $adults, $children, $infants);
         }
 
         if (empty($flightDetails) || empty($flightDetails['from_code'])) {
@@ -607,14 +607,14 @@ class Welcome extends CI_Controller {
         $flightDetails['to_airport'] = $airportNames[$toCode]['name'] ?? ($toCode . ' International Airport');
         $flightDetails['to_terminal'] = $airportNames[$toCode]['terminal'] ?? 'Terminal 1';
 
-        // Passenger count multiplier
-        $total_travelers = (int)$adults + (int)$children + (int)$infants;
+        // Passenger counts (Benzy search & SmartPricer fares already include all searched travelers)
+        $total_travelers = max(1, (int)$adults + (int)$children + (int)$infants);
         $pax_multiplier = $adults + $children + (0.5 * $infants);
         if ($pax_multiplier < 1) $pax_multiplier = 1;
 
         $search_onward_price = (float)$price;
         $search_return_price = $is_roundtrip ? (float)($returnFlight['price'] ?? $return_price) : 0;
-        $search_total = ($search_onward_price + $search_return_price) * $pax_multiplier;
+        $search_total = $search_onward_price + $search_return_price;
 
         // Determine if GetSPricer returned live revalidated data
         $live_gross_amount = isset($flightDetails['gross_amount']) ? (float)$flightDetails['gross_amount'] : (float)($flightDetails['price'] ?? $search_onward_price);
@@ -624,23 +624,32 @@ class Welcome extends CI_Controller {
 
         // Round Trip Fare Composition
         if ($is_roundtrip && !empty($returnFlight)) {
-            // Did GetSPricer return the combined round trip gross amount (>= 75% of search total), or only onward sector?
-            if ($live_gross_amount >= ($search_total * 0.75)) {
-                // Live API returned full round trip quote
+            $has_combined_rt_quote = !empty($flightDetails['trips_count']) && (int)$flightDetails['trips_count'] >= 2;
+            if (!$has_combined_rt_quote && $search_return_price > 0 && empty($flightDetails['is_simulated'])) {
+                if (abs($live_gross_amount - $search_onward_price) > 50 && abs($live_gross_amount - $search_total) < abs($live_gross_amount - $search_onward_price)) {
+                    $has_combined_rt_quote = true;
+                }
+            }
+
+            if ($has_combined_rt_quote) {
+                // Live API returned full round trip quote across onward + return trips
                 $final_flight_price = $live_gross_amount;
                 $final_base_fare    = $live_base_fare;
                 $final_taxes        = $live_taxes;
                 $final_itemized_tax = !empty($flightDetails['itemized_taxes']) ? $flightDetails['itemized_taxes'] : array();
             } else {
-                // Live API returned single sector quote, combine with return flight
+                // Single-sector or fallback quote: combine onward quote with return flight
                 $ret_gross = (float)$returnFlight['price'];
-                $ret_base  = round($ret_gross * 0.788);
+                $ret_base  = (!empty($returnFlight['base_fare']) && (float)$returnFlight['base_fare'] > 0) ? (float)$returnFlight['base_fare'] : round($ret_gross * 0.788);
                 $ret_tax   = max(0, $ret_gross - $ret_base);
 
                 $final_flight_price = $live_gross_amount + $ret_gross;
                 $final_base_fare    = $live_base_fare + $ret_base;
                 $final_taxes        = $live_taxes + $ret_tax;
                 $final_itemized_tax = !empty($flightDetails['itemized_taxes']) ? $flightDetails['itemized_taxes'] : array();
+                if (!empty($final_itemized_tax) && $ret_tax > 0) {
+                    $final_itemized_tax[] = array('name' => 'Return Taxes', 'amount' => round($ret_tax));
+                }
             }
         } else {
             // One way flight
@@ -650,11 +659,15 @@ class Welcome extends CI_Controller {
             $final_itemized_tax = !empty($flightDetails['itemized_taxes']) ? $flightDetails['itemized_taxes'] : array();
         }
 
-        // Adjust for passenger count if the API quote was per single adult
-        if ($total_travelers > 1 && (!isset($flightDetails['raw']['ADT']) || (int)$flightDetails['raw']['ADT'] == 1)) {
+        // Only scale if a genuine live GetSPricer response returned a single-adult quote for a multi-pax search
+        if (empty($flightDetails['is_simulated']) && $total_travelers > 1 && isset($flightDetails['raw']['ADT']) && (int)$flightDetails['raw']['ADT'] === 1 && $search_total > 0 && $final_flight_price < ($search_total * 0.65)) {
             $final_flight_price = round($final_flight_price * $pax_multiplier);
             $final_base_fare    = round($final_base_fare * $pax_multiplier);
-            $final_taxes        = round($final_taxes * $pax_multiplier);
+            $final_taxes        = max(0, $final_flight_price - $final_base_fare);
+        } else {
+            $final_flight_price = round($final_flight_price);
+            $final_base_fare    = round($final_base_fare);
+            $final_taxes        = max(0, $final_flight_price - $final_base_fare);
         }
 
         // Detect real-time Fare Change from Airline / GDS
@@ -678,9 +691,24 @@ class Welcome extends CI_Controller {
         $flightDetails['total_tax']       = $final_taxes;
         $flightDetails['itemized_taxes']  = $final_itemized_tax;
         $flightDetails['net_amount']      = $live_net_amount;
-        $flightDetails['unit_price']      = $final_flight_price / max(1, $pax_multiplier);
+        $flightDetails['unit_price']      = $final_flight_price / max(1, $total_travelers);
         $flightDetails['cabin_class']     = $cabin_class;
         $flightDetails['is_roundtrip']    = $is_roundtrip;
+
+        $data['pricing'] = array(
+            'base_fare'       => $final_base_fare,
+            'taxes'           => $final_taxes,
+            'other_charges'   => 0,
+            'flight_total'    => $final_flight_price,
+            'addons_total'    => 0,
+            'grand_total'     => $final_flight_price,
+            'unit_price'      => $flightDetails['unit_price'],
+            'unit_base_fare'  => round($final_base_fare / max(1, $total_travelers)),
+            'unit_taxes'      => round($final_taxes / max(1, $total_travelers)),
+            'pax_multiplier'  => $pax_multiplier,
+            'total_travelers' => $total_travelers,
+            'itemized_taxes'  => $final_itemized_tax
+        );
 
         // Fetch Fare Rules (Cancellation & Date change policy)
         $fareRules = $this->benzyflightapi->getFareRule($tui, $price, $onward_index, $fromCode, $toCode, $search_tui);
@@ -775,15 +803,37 @@ class Welcome extends CI_Controller {
             }
         }
 
-        // Build dynamic Fare Tiers ("More Fare Options for Additional Benefits") from Benzy API
+        // Build dynamic Fare Tiers ("More Fare Options for Additional Benefits") from Benzy API (per-person inputs)
+        $tierPaxDivisor = max(1, $total_travelers);
+        $scaleSiblingFares = function($siblings) use ($tierPaxDivisor) {
+            if ($tierPaxDivisor <= 1 || empty($siblings) || !is_array($siblings)) {
+                return $siblings;
+            }
+            $scaled = array();
+            foreach ($siblings as $sib) {
+                if (!is_array($sib)) continue;
+                foreach (array('Price', 'price', 'GrossFare', 'gross_fare', 'NetFare', 'net_fare', 'base_fare', 'taxes') as $fk) {
+                    if (isset($sib[$fk]) && is_numeric($sib[$fk]) && (float)$sib[$fk] > 0) {
+                        $sib[$fk] = round((float)$sib[$fk] / $tierPaxDivisor);
+                    }
+                }
+                $scaled[] = $sib;
+            }
+            return $scaled;
+        };
+
         $onwardAirlineCode = $flightDetails['airline_code'] ?? $airline_code;
         if ($is_roundtrip && !empty($returnFlight)) {
-            $onwardGrossVal  = (float)($search_onward_price ?: ($price ?: 5150));
-            $onwardBasePrice = round($onwardGrossVal * 0.788);
-            $onwardTaxPrice  = max(0, $onwardGrossVal - $onwardBasePrice);
+            $onwardGrossVal  = !empty($flightDetails['onward_gross']) ? (float)$flightDetails['onward_gross'] : (float)($search_onward_price ?: ($price ?: 5150));
+            $onwardTotalBase = !empty($flightDetails['onward_base_fare']) ? (float)$flightDetails['onward_base_fare'] : round($onwardGrossVal * 0.788);
+            $onwardTotalTax  = (isset($flightDetails['onward_taxes']) && $flightDetails['onward_taxes'] !== '') ? (float)$flightDetails['onward_taxes'] : max(0, $onwardGrossVal - $onwardTotalBase);
+            $onwardBasePrice = round($onwardTotalBase / $tierPaxDivisor);
+            $onwardTaxPrice  = round($onwardTotalTax / $tierPaxDivisor);
         } else {
-            $onwardBasePrice = (float)($flightDetails['base_fare'] ?? round($price * 0.788));
-            $onwardTaxPrice  = (float)($flightDetails['taxes'] ?? max(0, $price - $onwardBasePrice));
+            $onwardTotalBase = (float)($flightDetails['base_fare'] ?? round($price * 0.788));
+            $onwardTotalTax  = (float)($flightDetails['taxes'] ?? max(0, $price - $onwardTotalBase));
+            $onwardBasePrice = round($onwardTotalBase / $tierPaxDivisor);
+            $onwardTaxPrice  = round($onwardTotalTax / $tierPaxDivisor);
         }
         $onwardRules       = !empty($fareRules['Trips'][0]['Journey'][0]['Segments'][0]['Rules']) ? $fareRules['Trips'][0]['Journey'][0]['Segments'][0]['Rules'] : ($flightDetails['rules'] ?? array());
         $onwardInclusions  = $flightDetails['inclusions'] ?? array();
@@ -796,16 +846,19 @@ class Welcome extends CI_Controller {
             $onwardRules,
             $onwardInclusions,
             $onwardSsrItems,
-            $onwardSiblingFares
+            $scaleSiblingFares($onwardSiblingFares)
         );
 
         $returnFareTiers = array();
         $returnFareRules = null;
         if ($is_roundtrip && !empty($returnFlight)) {
             $returnAirlineCode = $returnFlight['airline_code'] ?? (!empty($returnFlight['flight_number']) ? explode('-', $returnFlight['flight_number'])[0] : '6E');
-            $returnPriceVal    = (float)($returnFlight['price'] ?? 5150);
-            $returnBasePrice   = round($returnPriceVal * 0.788);
-            $returnTaxPrice    = max(0, $returnPriceVal - $returnBasePrice);
+            $retTripData       = (!empty($flightDetails['return_trip']) && is_array($flightDetails['return_trip'])) ? $flightDetails['return_trip'] : array();
+            $returnPriceVal    = !empty($retTripData['gross']) ? (float)$retTripData['gross'] : (!empty($retTripData['gross_fare']) ? (float)$retTripData['gross_fare'] : (float)($returnFlight['price'] ?? 5150));
+            $returnTotalBase   = !empty($retTripData['base_fare']) ? (float)$retTripData['base_fare'] : round($returnPriceVal * 0.788);
+            $returnTotalTax    = isset($retTripData['taxes']) ? (float)$retTripData['taxes'] : max(0, $returnPriceVal - $returnTotalBase);
+            $returnBasePrice   = round($returnTotalBase / $tierPaxDivisor);
+            $returnTaxPrice    = round($returnTotalTax / $tierPaxDivisor);
 
             $returnFareRules = $this->benzyflightapi->getFareRule($tui, $returnPriceVal, $return_index, $returnFlight['from_code'] ?? $toCode, $returnFlight['to_code'] ?? $fromCode, $search_tui);
             $retCancelRules = array();
@@ -855,7 +908,7 @@ class Welcome extends CI_Controller {
                 $onwardRules,
                 $onwardInclusions,
                 $onwardSsrItems,
-                $returnSiblingFares
+                $scaleSiblingFares($returnSiblingFares)
             );
         }
 
@@ -1612,8 +1665,16 @@ class Welcome extends CI_Controller {
         $data['total_pax'] = max(1, count($passengers));
 
         // Calculate Pricing Breakdown
-        $fBaseFare = (float)($sessionBooking['fBaseFare'] ?? ($sessionBooking['pricing']['base_fare'] ?? (($data['flight']['price'] ?? 5350) * 0.788)));
-        $fTaxes    = (float)($sessionBooking['fTaxes'] ?? ($sessionBooking['pricing']['taxes'] ?? (($data['flight']['price'] ?? 5350) * 0.212)));
+        $fBaseFare = (isset($addonsPost['base_fare']) && is_numeric($addonsPost['base_fare']) && (float)$addonsPost['base_fare'] > 0)
+            ? (float)$addonsPost['base_fare']
+            : ((isset($reviewPost['base_fare']) && is_numeric($reviewPost['base_fare']) && (float)$reviewPost['base_fare'] > 0)
+                ? (float)$reviewPost['base_fare']
+                : (float)($sessionBooking['fBaseFare'] ?? ($sessionBooking['pricing']['base_fare'] ?? (($data['flight']['price'] ?? 5350) * 0.788))));
+        $fTaxes    = (isset($addonsPost['taxes']) && is_numeric($addonsPost['taxes']))
+            ? (float)$addonsPost['taxes']
+            : ((isset($reviewPost['taxes']) && is_numeric($reviewPost['taxes']))
+                ? (float)$reviewPost['taxes']
+                : (float)($sessionBooking['fTaxes'] ?? ($sessionBooking['pricing']['taxes'] ?? (($data['flight']['price'] ?? 5350) * 0.212))));
         $fareTierDelta   = (float)($reviewPost['fare_tier_price_delta'] ?? 0);
         $insuranceAmount = (float)($reviewPost['insurance_price'] ?? ($reviewPost['insurance_amount'] ?? 0));
 

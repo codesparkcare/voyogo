@@ -83,7 +83,7 @@
         default:
             $fBaseFare = round($reviewPrice * 0.788);
             $fTaxes = max(0, $reviewPrice - $fBaseFare);
-            $taxFuel = 549 * $total_travelers_review;
+            $taxFuel = min(549 * $total_travelers_review, round($fTaxes * 0.65));
             $taxUdf = round($fTaxes * 0.1334);
             $taxK3 = round($fTaxes * 0.1701);
             $taxMisc = max(0, $fTaxes - ($taxFuel + $taxUdf + $taxK3));
@@ -99,6 +99,18 @@
     if (!empty($flight['total_base_fare']) && (float)$flight['total_base_fare'] > 0) {
         $fBaseFare = (float)$flight['total_base_fare'];
         $fTaxes = max(0, $reviewPrice - $fBaseFare);
+        if (empty($flight['itemized_taxes']) || !is_array($flight['itemized_taxes']) || count($flight['itemized_taxes']) === 0) {
+            $taxFuel = min(549 * $total_travelers_review, round($fTaxes * 0.65));
+            $taxUdf = round($fTaxes * 0.1334);
+            $taxK3 = round($fTaxes * 0.1701);
+            $taxMisc = max(0, $fTaxes - ($taxFuel + $taxUdf + $taxK3));
+            $airlineTaxes = array(
+                array('name' => 'Fuel Surcharge', 'amount' => $taxFuel),
+                array('name' => 'User Dev. Fee', 'amount' => $taxUdf),
+                array('name' => 'K3 Tax', 'amount' => $taxK3),
+                array('name' => 'Airline Misc', 'amount' => $taxMisc)
+            );
+        }
     }
     if (!empty($flight['itemized_taxes']) && is_array($flight['itemized_taxes']) && count($flight['itemized_taxes']) > 0) {
         $airlineTaxes = $flight['itemized_taxes'];
@@ -1654,19 +1666,41 @@
                         </div>
 
                         <?php 
+                        $viewPaxCount = max(1, (int)($total_travelers_review ?? 1));
+                        $scaleViewSiblings = function($siblings) use ($viewPaxCount) {
+                            if ($viewPaxCount <= 1 || empty($siblings) || !is_array($siblings)) {
+                                return $siblings;
+                            }
+                            $scaled = array();
+                            foreach ($siblings as $sib) {
+                                if (!is_array($sib)) continue;
+                                foreach (array('Price', 'price', 'GrossFare', 'gross_fare', 'NetFare', 'net_fare', 'base_fare', 'taxes') as $fk) {
+                                    if (isset($sib[$fk]) && is_numeric($sib[$fk]) && (float)$sib[$fk] > 0) {
+                                        $sib[$fk] = round((float)$sib[$fk] / $viewPaxCount);
+                                    }
+                                }
+                                $scaled[] = $sib;
+                            }
+                            return $scaled;
+                        };
                         $onwardTiers = !empty($onward_fare_tiers) ? $onward_fare_tiers : array();
                         if (empty($onwardTiers) && isset($this->benzyflightapi)) {
-                            $onwardPriceVal = (!empty($return_flight) && !empty($flight['unit_price'])) ? ($flight['unit_price'] - (float)$return_flight['price']) : $reviewPrice;
-                            if ($onwardPriceVal <= 0 && !empty($price)) $onwardPriceVal = (float)$price;
-                            $onwardBaseVal = round($onwardPriceVal * 0.788);
-                            $onwardTaxVal  = max(0, $onwardPriceVal - $onwardBaseVal);
-                            $onwardTiers = $this->benzyflightapi->getDynamicFareTiers($flight['airline_code'] ?? '6E', $onwardBaseVal, $onwardTaxVal, $fare_rules ?? array(), $flight['inclusions'] ?? array(), $ssr ?? array(), $onward_sibling_fares ?? array());
+                            $onwardTotalVal = !empty($flight['onward_gross']) ? (float)$flight['onward_gross'] : (!empty($return_flight) ? max(0, $reviewPrice - (float)($return_flight['price'] ?? 0)) : $reviewPrice);
+                            if ($onwardTotalVal <= 0 && !empty($price)) $onwardTotalVal = (float)$price;
+                            $onwardPerPaxVal = round($onwardTotalVal / $viewPaxCount);
+                            $onwardTotalBase = !empty($flight['onward_base_fare']) ? (float)$flight['onward_base_fare'] : round($onwardTotalVal * 0.788);
+                            $onwardBaseVal   = round($onwardTotalBase / $viewPaxCount);
+                            $onwardTaxVal    = max(0, $onwardPerPaxVal - $onwardBaseVal);
+                            $onwardTiers = $this->benzyflightapi->getDynamicFareTiers($flight['airline_code'] ?? '6E', $onwardBaseVal, $onwardTaxVal, $fare_rules ?? array(), $flight['inclusions'] ?? array(), $ssr ?? array(), $scaleViewSiblings($onward_sibling_fares ?? array()));
                         }
                         $returnTiers = !empty($return_fare_tiers) ? $return_fare_tiers : array();
                         if (empty($returnTiers) && !empty($return_flight) && isset($this->benzyflightapi)) {
-                            $retBaseVal = round($retReviewPrice * 0.788);
-                            $retTaxVal  = max(0, $retReviewPrice - $retBaseVal);
-                            $returnTiers = $this->benzyflightapi->getDynamicFareTiers($return_flight['airline_code'] ?? '6E', $retBaseVal, $retTaxVal, $fare_rules ?? array(), array(), $ssr ?? array(), $return_sibling_fares ?? array());
+                            $retTotalVal   = (!empty($flight['return_trip']) && (!empty($flight['return_trip']['gross']) || !empty($flight['return_trip']['gross_fare']))) ? (float)($flight['return_trip']['gross'] ?? $flight['return_trip']['gross_fare']) : (float)$retReviewPrice;
+                            $retPerPaxVal  = round($retTotalVal / $viewPaxCount);
+                            $retTotalBase  = (!empty($flight['return_trip']) && !empty($flight['return_trip']['base_fare'])) ? (float)$flight['return_trip']['base_fare'] : round($retTotalVal * 0.788);
+                            $retBaseVal    = round($retTotalBase / $viewPaxCount);
+                            $retTaxVal     = max(0, $retPerPaxVal - $retBaseVal);
+                            $returnTiers = $this->benzyflightapi->getDynamicFareTiers($return_flight['airline_code'] ?? '6E', $retBaseVal, $retTaxVal, $fare_rules ?? array(), array(), $ssr ?? array(), $scaleViewSiblings($return_sibling_fares ?? array()));
                         }
                         ?>
 
