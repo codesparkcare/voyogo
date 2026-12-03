@@ -3530,15 +3530,36 @@
     </div>
 
     <?php 
-    $airlineMap = array(
-        '6E' => array('name' => 'IndiGo', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png'),
-        'SG' => array('name' => 'SpiceJet', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/SG.png'),
-        'AI' => array('name' => 'Air India', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/AI.png'),
-        'UK' => array('name' => 'Vistara', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/UK.png'),
-        'QP' => array('name' => 'Akasa Air', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/QP.png'),
-        'I5' => array('name' => 'Air India Express', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/I5.png'),
-        'IX' => array('name' => 'Air India Express', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/IX.png')
-    );
+    $airlineMap = (isset($this->benzyflightapi) && method_exists($this->benzyflightapi, 'getAirlineCatalog'))
+        ? $this->benzyflightapi->getAirlineCatalog()
+        : array(
+            '6E' => array('name' => 'IndiGo', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png'),
+            'SG' => array('name' => 'SpiceJet', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/SG.png'),
+            'AI' => array('name' => 'Air India', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/AI.png'),
+            'UK' => array('name' => 'Vistara', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/UK.png'),
+            'QP' => array('name' => 'Akasa Air', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/QP.png'),
+            'I5' => array('name' => 'Air India Express', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/I5.png'),
+            'IX' => array('name' => 'Air India Express', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/IX.png')
+        );
+
+    $resolveUiAirlineMeta = function($code, $rawName = '', $rawLogo = '') use ($airlineMap) {
+        $c = strtoupper(trim((string)$code));
+        if ($c === '') $c = '6E';
+        $cleanRaw = trim((string)$rawName);
+        if (isset($airlineMap[$c])) {
+            $name = (!empty($cleanRaw) && stripos($cleanRaw, $c . ' Airlines') !== 0 && strcasecmp($cleanRaw, 'IndiGo') !== 0)
+                ? $cleanRaw
+                : $airlineMap[$c]['name'];
+            $logo = !empty($rawLogo) ? $rawLogo : $airlineMap[$c]['logo'];
+        } else {
+            $name = (!empty($cleanRaw) && stripos($cleanRaw, $c . ' Airlines') !== 0)
+                ? $cleanRaw
+                : ($c . ' Airlines');
+            $logoCode = preg_match('/^[A-Z0-9]{2}$/', $c) ? $c : '6E';
+            $logo = !empty($rawLogo) ? $rawLogo : ('https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/' . $logoCode . '.png');
+        }
+        return array('name' => $name, 'logo' => $logo);
+    };
 
     // Comprehensive Airport & City Database
     $airportCityMap = array(
@@ -3651,8 +3672,9 @@
             if (!is_array($item)) continue;
             if (isset($item['flight_number']) || isset($item['airline_name']) || isset($item['price'])) {
                 $code = isset($item['airline_code']) ? strtoupper($item['airline_code']) : '6E';
-                $defaultLogo = isset($airlineMap[$code]) ? $airlineMap[$code]['logo'] : 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png';
-                $defaultName = isset($airlineMap[$code]) ? $airlineMap[$code]['name'] : ($code . ' Airlines');
+                $resolvedMeta = $resolveUiAirlineMeta($code, $item['airline_name'] ?? '', $item['airline_logo'] ?? '');
+                $defaultLogo = $resolvedMeta['logo'];
+                $defaultName = $resolvedMeta['name'];
                 $itemStops = isset($item['stops']) ? (int)$item['stops'] : 0;
                 
                 $itemPrice = 0.0;
@@ -3756,14 +3778,15 @@
                 $itemTax = (float)($item['TotalTransactionFee'] ?? ($item['taxes'] ?? max(0, $itemPrice - $itemBase)));
                 $itemVia = !empty($item['via']) ? $item['via'] : (!empty($item['Via']) ? $item['Via'] : ($itemStops > 0 ? 'HYD' : ''));
 
-                $defaultLogo = isset($airlineMap[$code]) ? $airlineMap[$code]['logo'] : 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png';
-                $defaultName = isset($airlineMap[$code]) ? $airlineMap[$code]['name'] : ($code . ' Airlines');
+                $resolvedMeta = $resolveUiAirlineMeta($code, $item['AirlineName'] ?? ($item['airline_name'] ?? ''), $item['AirlineLogo'] ?? ($item['airline_logo'] ?? ''));
+                $defaultLogo = $resolvedMeta['logo'];
+                $defaultName = $resolvedMeta['name'];
 
                 $onwardFlights[] = array(
                     'ResultID' => (!empty($item['ResultID']) && strpos($item['ResultID'], 'FL_') !== 0) ? $item['ResultID'] : (!empty($item['tui']) && strpos($item['tui'], 'FL_') !== 0 ? $item['tui'] : (!empty($activeSearchTui) ? $activeSearchTui : ('FL_' . ($idx + 100)))),
                     'AirlineCode' => $code,
-                    'AirlineName' => $item['AirlineName'] ?? ($item['airline_name'] ?? $defaultName),
-                    'AirlineLogo' => $item['AirlineLogo'] ?? ($item['airline_logo'] ?? $defaultLogo),
+                    'AirlineName' => $defaultName,
+                    'AirlineLogo' => $defaultLogo,
                     'FlightNumber' => $item['FlightNumber'] ?? ($item['flight_number'] ?? (!empty($item['FlightNo']) ? ($code . '-' . trim($item['FlightNo'])) : ($code . '-' . (2000 + $idx)))),
                     'FromCode' => $item['FromCode'] ?? ($item['from_code'] ?? ($item['From'] ?? $search_query['from_code'])),
                     'ToCode' => $item['ToCode'] ?? ($item['to_code'] ?? ($item['To'] ?? $search_query['to_code'])),
@@ -3875,6 +3898,7 @@
                 }
 
                 $rCode = isset($rItem['airline_code']) ? strtoupper($rItem['airline_code']) : (isset($rItem['AirlineCode']) ? strtoupper($rItem['AirlineCode']) : '6E');
+                $rMeta = $resolveUiAirlineMeta($rCode, $rItem['airline_name'] ?? ($rItem['AirlineName'] ?? ''), $rItem['airline_logo'] ?? ($rItem['AirlineLogo'] ?? ''));
                 $rBase = !empty($rItem['base_fare']) ? (float)$rItem['base_fare'] : (!empty($rItem['BaseFare']) ? (float)$rItem['BaseFare'] : round($rPrice * 0.788));
                 $rTax  = (isset($rItem['taxes']) && $rItem['taxes'] !== '') ? (float)$rItem['taxes'] : ((isset($rItem['Taxes']) && $rItem['Taxes'] !== '') ? (float)$rItem['Taxes'] : max(0, $rPrice - $rBase));
                 $rStops = isset($rItem['stops']) ? (int)$rItem['stops'] : (isset($rItem['Stops']) ? (int)$rItem['Stops'] : 0);
@@ -3883,8 +3907,8 @@
                     'ResultID' => (!empty($rItem['tui']) && strpos($rItem['tui'], 'FL_') !== 0) ? $rItem['tui'] : (!empty($activeSearchTui) ? $activeSearchTui : ('FL_RET_' . ($rIdx + 100))),
                     'FlightIndex' => $rItem['FlightIndex'] ?? ($rItem['flight_index'] ?? (string)($rIdx + 1)),
                     'AirlineCode' => $rCode,
-                    'AirlineName' => $rItem['airline_name'] ?? ($airlineMap[$rCode]['name'] ?? 'IndiGo'),
-                    'AirlineLogo' => $rItem['airline_logo'] ?? ($airlineMap[$rCode]['logo'] ?? 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png'),
+                    'AirlineName' => $rMeta['name'],
+                    'AirlineLogo' => $rMeta['logo'],
                     'FlightNumber' => $rItem['flight_number'] ?? ($rCode . '-' . (3000 + $rIdx)),
                     'FromCode' => $search_query['to_code'],
                     'ToCode' => $search_query['from_code'],
@@ -3951,6 +3975,27 @@
                 );
             }
         }
+    }
+
+    // Sort onward and inbound flights by cheapest price first (without modifying any fare values)
+    $sortFlightListByCheapest = function($a, $b) {
+        $pa = (float)($a['Price'] ?? 0);
+        $pb = (float)($b['Price'] ?? 0);
+        if ($pa != $pb) {
+            return ($pa < $pb) ? -1 : 1;
+        }
+        $sa = (int)($a['Stops'] ?? 0);
+        $sb = (int)($b['Stops'] ?? 0);
+        if ($sa !== $sb) {
+            return ($sa < $sb) ? -1 : 1;
+        }
+        return strcmp((string)($a['DepartureTime'] ?? ''), (string)($b['DepartureTime'] ?? ''));
+    };
+    if (!empty($onwardFlights)) {
+        usort($onwardFlights, $sortFlightListByCheapest);
+    }
+    if (!empty($inboundFlights)) {
+        usort($inboundFlights, $sortFlightListByCheapest);
     }
     ?>
 
@@ -4118,6 +4163,38 @@
                     $connectingAirports[$via] = ($connectingAirports[$via] ?? 0) + 1;
                 }
             }
+
+            // Include Return-only airlines and return connecting hubs in Round-Trip sidebar filters
+            if (!empty($is_roundtrip) && !empty($inboundFlights)) {
+                $returnOnlyAirlines = array();
+                foreach ($inboundFlights as $rFlt) {
+                    $rp = (float)($rFlt['Price'] ?? 0);
+                    if ($rp <= 0) continue;
+                    $rCode = strtoupper($rFlt['AirlineCode'] ?? '6E');
+                    $rStops = (int)($rFlt['Stops'] ?? 0);
+                    if (!isset($airlineData[$rCode])) {
+                        if (!isset($returnOnlyAirlines[$rCode])) {
+                            $returnOnlyAirlines[$rCode] = array('name' => $rFlt['AirlineName'], 'logo' => $rFlt['AirlineLogo'], 'count' => 0, 'min' => PHP_INT_MAX);
+                        }
+                        $returnOnlyAirlines[$rCode]['count']++;
+                        $returnOnlyAirlines[$rCode]['min'] = min($returnOnlyAirlines[$rCode]['min'], $rp);
+                    }
+                    $rVia = !empty($rFlt['via']) ? strtoupper($rFlt['via']) : (!empty($rFlt['Via']) ? strtoupper($rFlt['Via']) : '');
+                    if ($rStops > 0 && !empty($rVia) && !isset($connectingAirports[$rVia])) {
+                        $connectingAirports[$rVia] = 1;
+                    }
+                }
+                foreach ($returnOnlyAirlines as $rCode => $rInfo) {
+                    $airlineData[$rCode] = $rInfo;
+                }
+            }
+
+            if (!empty($airlineData)) {
+                uasort($airlineData, function($a, $b) {
+                    return strcasecmp((string)($a['name'] ?? ''), (string)($b['name'] ?? ''));
+                });
+            }
+
             $minPrice = !empty($pricesAll) ? min($pricesAll) : 2500;
             $maxPrice = !empty($pricesAll) ? max($pricesAll) : 25000;
             if ($nonStopMin === PHP_INT_MAX) $nonStopMin = 0;
@@ -4146,10 +4223,26 @@
                 'IDR' => 'Indore',
                 'SXR' => 'Srinagar'
             );
+            $intlHubNames = array(
+                'SHJ' => 'Sharjah',
+                'DXB' => 'Dubai',
+                'AUH' => 'Abu Dhabi',
+                'BAH' => 'Bahrain',
+                'DOH' => 'Doha',
+                'MCT' => 'Muscat',
+                'RUH' => 'Riyadh',
+                'JED' => 'Jeddah',
+                'KWI' => 'Kuwait',
+                'CMB' => 'Colombo',
+                'KUL' => 'Kuala Lumpur',
+                'SIN' => 'Singapore',
+                'BKK' => 'Bangkok',
+                'IST' => 'Istanbul'
+            );
 
             $connectingAirportsList = array();
             foreach ($connectingAirports as $cCode => $cCnt) {
-                $cName = $airportCityMap[$cCode]['city'] ?? ($defaultHubs[$cCode] ?? $cCode);
+                $cName = $airportCityMap[$cCode]['city'] ?? ($defaultHubs[$cCode] ?? ($intlHubNames[$cCode] ?? $cCode));
                 $connectingAirportsList[$cCode] = array('name' => $cName, 'count' => $cCnt);
             }
             foreach ($defaultHubs as $cCode => $cName) {
@@ -5413,12 +5506,17 @@
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 10px 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px;" id="onwardFlightGroup">
                         <?php foreach ($onwardFlights as $idx => $f): 
                             $fSeats = $f['SeatsLeft'] ?? rand(3, 9);
+                            $fDepTime = $f['DepartureTime'] ?? '06:00';
+                            $fDepHr = (int)substr($fDepTime, 0, 2);
+                            $fDepSlot = ($fDepHr >= 5 && $fDepHr < 12) ? 'morning' : (($fDepHr >= 12 && $fDepHr < 18) ? 'afternoon' : (($fDepHr >= 18 && $fDepHr < 23) ? 'evening' : 'night'));
+                            preg_match('/(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?/i', (string)($f['Duration'] ?? '2h 15m'), $fDurM);
+                            $fDurMins = max(15, ((int)($fDurM[1] ?? 0) * 60) + (int)($fDurM[2] ?? 0));
                         ?>
-                        <label class="rt-card onward-card <?php echo ($idx === 0) ? 'selected-rt-card' : ''; ?>" data-stops="<?php echo (int)($f['Stops'] ?? 0); ?>" data-airline="<?php echo htmlspecialchars($f['AirlineCode'] ?? '6E'); ?>" data-price="<?php echo (float)$f['Price']; ?>" data-refundable="<?php echo !empty($f['Refundable']) ? '1' : '0'; ?>" style="display: block; cursor: pointer; border: 2px solid <?php echo ($idx === 0) ? '#2563eb' : '#e2e8f0'; ?>; border-radius: 8px; padding: 12px; transition: all 0.2s; background: <?php echo ($idx === 0) ? '#eff6ff' : '#fff'; ?>;">
+                        <label class="rt-card onward-card <?php echo ($idx === 0) ? 'selected-rt-card' : ''; ?>" data-stops="<?php echo (int)($f['Stops'] ?? 0); ?>" data-airline="<?php echo htmlspecialchars($f['AirlineCode'] ?? '6E'); ?>" data-price="<?php echo (float)$f['Price']; ?>" data-duration-mins="<?php echo $fDurMins; ?>" data-depslot="<?php echo $fDepSlot; ?>" data-refundable="<?php echo !empty($f['Refundable']) ? '1' : '0'; ?>" style="display: block; cursor: pointer; border: 2px solid <?php echo ($idx === 0) ? '#2563eb' : '#e2e8f0'; ?>; border-radius: 8px; padding: 12px; transition: all 0.2s; background: <?php echo ($idx === 0) ? '#eff6ff' : '#fff'; ?>;">
                             <div style="display: flex; align-items: center; justify-content: space-between;">
                                 <div style="display: flex; align-items: center; gap: 10px;">
                                     <input type="radio" name="selected_onward_idx" value="<?php echo $idx; ?>" <?php echo ($idx === 0) ? 'checked' : ''; ?> style="accent-color: #2563eb;" onchange="updateRoundTripSelection()">
-                                    <img src="<?php echo htmlspecialchars($f['AirlineLogo']); ?>" alt="logo" style="height: 24px; width: 24px; object-fit: contain;">
+                                    <img src="<?php echo htmlspecialchars($f['AirlineLogo']); ?>" alt="logo" style="height: 24px; width: 24px; object-fit: contain;" onerror="this.src='https://ui-avatars.com/api/?name=<?php echo urlencode($f['AirlineName']); ?>&background=0d3470&color=fff';">
                                     <div>
                                         <strong style="font-size: 13px; color: #0d3470; display: block;"><?php echo htmlspecialchars($f['AirlineName']); ?></strong>
                                         <span style="font-size: 11px; color: #64748b;"><?php echo htmlspecialchars($f['FlightNumber']); ?></span>
@@ -5491,12 +5589,17 @@
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 10px 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px;" id="returnFlightGroup">
                         <?php foreach ($inboundFlights as $rIdx => $rf): 
                             $rfSeats = $rf['SeatsLeft'] ?? rand(3, 9);
+                            $rfDepTime = $rf['DepartureTime'] ?? '18:00';
+                            $rfDepHr = (int)substr($rfDepTime, 0, 2);
+                            $rfDepSlot = ($rfDepHr >= 5 && $rfDepHr < 12) ? 'morning' : (($rfDepHr >= 12 && $rfDepHr < 18) ? 'afternoon' : (($rfDepHr >= 18 && $rfDepHr < 23) ? 'evening' : 'night'));
+                            preg_match('/(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?/i', (string)($rf['Duration'] ?? '2h 15m'), $rfDurM);
+                            $rfDurMins = max(15, ((int)($rfDurM[1] ?? 0) * 60) + (int)($rfDurM[2] ?? 0));
                         ?>
-                        <label class="rt-card return-card <?php echo ($rIdx === 0) ? 'selected-rt-card' : ''; ?>" data-stops="<?php echo (int)($rf['Stops'] ?? 0); ?>" data-airline="<?php echo htmlspecialchars($rf['AirlineCode'] ?? '6E'); ?>" data-price="<?php echo (float)$rf['Price']; ?>" data-refundable="<?php echo !empty($rf['Refundable']) ? '1' : '0'; ?>" style="display: block; cursor: pointer; border: 2px solid <?php echo ($rIdx === 0) ? '#2563eb' : '#e2e8f0'; ?>; border-radius: 8px; padding: 12px; transition: all 0.2s; background: <?php echo ($rIdx === 0) ? '#eff6ff' : '#fff'; ?>;">
+                        <label class="rt-card return-card <?php echo ($rIdx === 0) ? 'selected-rt-card' : ''; ?>" data-stops="<?php echo (int)($rf['Stops'] ?? 0); ?>" data-airline="<?php echo htmlspecialchars($rf['AirlineCode'] ?? '6E'); ?>" data-price="<?php echo (float)$rf['Price']; ?>" data-duration-mins="<?php echo $rfDurMins; ?>" data-depslot="<?php echo $rfDepSlot; ?>" data-refundable="<?php echo !empty($rf['Refundable']) ? '1' : '0'; ?>" style="display: block; cursor: pointer; border: 2px solid <?php echo ($rIdx === 0) ? '#2563eb' : '#e2e8f0'; ?>; border-radius: 8px; padding: 12px; transition: all 0.2s; background: <?php echo ($rIdx === 0) ? '#eff6ff' : '#fff'; ?>;">
                             <div style="display: flex; align-items: center; justify-content: space-between;">
                                 <div style="display: flex; align-items: center; gap: 10px;">
                                     <input type="radio" name="selected_return_idx" value="<?php echo $rIdx; ?>" <?php echo ($rIdx === 0) ? 'checked' : ''; ?> style="accent-color: #2563eb;" onchange="updateRoundTripSelection()">
-                                    <img src="<?php echo htmlspecialchars($rf['AirlineLogo']); ?>" alt="logo" style="height: 24px; width: 24px; object-fit: contain;">
+                                    <img src="<?php echo htmlspecialchars($rf['AirlineLogo']); ?>" alt="logo" style="height: 24px; width: 24px; object-fit: contain;" onerror="this.src='https://ui-avatars.com/api/?name=<?php echo urlencode($rf['AirlineName']); ?>&background=0d3470&color=fff';">
                                     <div>
                                         <strong style="font-size: 13px; color: #0d3470; display: block;"><?php echo htmlspecialchars($rf['AirlineName']); ?></strong>
                                         <span style="font-size: 11px; color: #64748b;"><?php echo htmlspecialchars($rf['FlightNumber']); ?></span>
@@ -5998,9 +6101,10 @@
                 const o = onwardData[oIdx] || onwardData[0];
                 const r = returnData[rIdx] || returnData[0];
 
-                // Update Visual Card Borders
-                document.querySelectorAll('.onward-card').forEach((card, idx) => {
-                    if (idx === oIdx) {
+                // Update Visual Card Borders by checked radio state (safe even after DOM sorting)
+                document.querySelectorAll('.onward-card').forEach((card) => {
+                    const rb = card.querySelector('input[name="selected_onward_idx"]');
+                    if (rb && rb.checked) {
                         card.style.borderColor = '#2563eb';
                         card.style.background = '#eff6ff';
                     } else {
@@ -6009,8 +6113,9 @@
                     }
                 });
 
-                document.querySelectorAll('.return-card').forEach((card, idx) => {
-                    if (idx === rIdx) {
+                document.querySelectorAll('.return-card').forEach((card) => {
+                    const rb = card.querySelector('input[name="selected_return_idx"]');
+                    if (rb && rb.checked) {
                         card.style.borderColor = '#2563eb';
                         card.style.background = '#eff6ff';
                     } else {
@@ -8258,37 +8363,41 @@ function setSortTab(sortType, element) {
         window.syncDrawerSortTabs(sortType);
     }
 
-    const container = document.getElementById('flightListContainer');
-    if (!container) return;
+    const sortCardContainer = (container, selector) => {
+        if (!container) return;
+        const cards = Array.from(container.querySelectorAll(selector));
+        if (cards.length === 0) return;
 
-    const cards = Array.from(container.querySelectorAll('.f-card'));
-    if (cards.length === 0) return;
+        cards.sort((a, b) => {
+            const priceA = parseFloat(a.getAttribute('data-price') || 0);
+            const priceB = parseFloat(b.getAttribute('data-price') || 0);
+            const durA = parseInt(a.getAttribute('data-duration-mins') || 120);
+            const durB = parseInt(b.getAttribute('data-duration-mins') || 120);
+            const stopsA = parseInt(a.getAttribute('data-stops') || 0);
+            const stopsB = parseInt(b.getAttribute('data-stops') || 0);
+            const scoreA = parseFloat(a.getAttribute('data-score') || (priceA + durA * 8));
+            const scoreB = parseFloat(b.getAttribute('data-score') || (priceB + durB * 8));
 
-    cards.sort((a, b) => {
-        const priceA = parseFloat(a.getAttribute('data-price') || 0);
-        const priceB = parseFloat(b.getAttribute('data-price') || 0);
-        const durA = parseInt(a.getAttribute('data-duration-mins') || 120);
-        const durB = parseInt(b.getAttribute('data-duration-mins') || 120);
-        const stopsA = parseInt(a.getAttribute('data-stops') || 0);
-        const stopsB = parseInt(b.getAttribute('data-stops') || 0);
-        const scoreA = parseFloat(a.getAttribute('data-score') || (priceA + durA * 8));
-        const scoreB = parseFloat(b.getAttribute('data-score') || (priceB + durB * 8));
+            // Always push any <= 0 price to the bottom
+            if (priceA <= 0 && priceB > 0) return 1;
+            if (priceB <= 0 && priceA > 0) return -1;
 
-        // Always push any <= 0 price to the bottom
-        if (priceA <= 0 && priceB > 0) return 1;
-        if (priceB <= 0 && priceA > 0) return -1;
+            if (sortType === 'cheapest') {
+                return priceA - priceB || stopsA - stopsB || durA - durB;
+            } else if (sortType === 'fastest') {
+                return durA - durB || stopsA - stopsB || priceA - priceB;
+            } else if (sortType === 'best_value') {
+                return scoreA - scoreB;
+            }
+            return priceA - priceB;
+        });
 
-        if (sortType === 'cheapest') {
-            return priceA - priceB || durA - durB;
-        } else if (sortType === 'fastest') {
-            return durA - durB || stopsA - stopsB || priceA - priceB;
-        } else if (sortType === 'best_value') {
-            return scoreA - scoreB;
-        }
-        return priceA - priceB;
-    });
+        cards.forEach(c => container.appendChild(c));
+    };
 
-    cards.forEach(c => container.appendChild(c));
+    sortCardContainer(document.getElementById('flightListContainer'), '.f-card');
+    sortCardContainer(document.getElementById('onwardFlightGroup'), '.onward-card');
+    sortCardContainer(document.getElementById('returnFlightGroup'), '.return-card');
 }
 
 // 4. Interactive Sidebar Filter State & Engine

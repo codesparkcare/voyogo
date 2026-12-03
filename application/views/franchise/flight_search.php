@@ -168,14 +168,16 @@ $connectingAirports = array();
 $refundableCount = 0;
 $nonRefundableCount = 0;
 
+$airlineCatalog = (isset($this->benzyflightapi) && method_exists($this->benzyflightapi, 'getAirlineCatalog')) ? $this->benzyflightapi->getAirlineCatalog() : array();
 foreach ($onwardList as $flt) {
     $p = (float)($flt['price'] ?? 0);
     if ($p <= 0) continue;
     $pricesAll[] = $p;
     $s = (int)($flt['stops'] ?? 0);
     $code = strtoupper($flt['airline_code'] ?? '6E');
-    $name = $flt['airline_name'] ?? ($flt['airline'] ?? 'IndiGo');
-    $logo = $flt['airline_logo'] ?? 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png';
+    $rawName = trim((string)($flt['airline_name'] ?? ($flt['airline'] ?? '')));
+    $name = (!empty($rawName) && stripos($rawName, $code . ' Airlines') !== 0) ? $rawName : ($airlineCatalog[$code]['name'] ?? ($code . ' Airlines'));
+    $logo = !empty($flt['airline_logo']) ? $flt['airline_logo'] : ($airlineCatalog[$code]['logo'] ?? ('https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/' . $code . '.png'));
 
     if ($s === 0) { 
         $nonStopCount++; 
@@ -206,6 +208,40 @@ foreach ($onwardList as $flt) {
     }
 }
 
+// Include Return-only airlines & connecting hubs in Round-Trip sidebar filters
+if (!empty($is_roundtrip) && !empty($returnList)) {
+    $returnOnlyAirlines = array();
+    foreach ($returnList as $rFlt) {
+        $rp = (float)($rFlt['price'] ?? 0);
+        if ($rp <= 0) continue;
+        $rCode = strtoupper($rFlt['airline_code'] ?? '6E');
+        $rStops = (int)($rFlt['stops'] ?? 0);
+        if (!isset($airlineData[$rCode])) {
+            $rRawName = trim((string)($rFlt['airline_name'] ?? ($rFlt['airline'] ?? '')));
+            $rName = (!empty($rRawName) && stripos($rRawName, $rCode . ' Airlines') !== 0) ? $rRawName : ($airlineCatalog[$rCode]['name'] ?? ($rCode . ' Airlines'));
+            $rLogo = !empty($rFlt['airline_logo']) ? $rFlt['airline_logo'] : ($airlineCatalog[$rCode]['logo'] ?? ('https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/' . $rCode . '.png'));
+            if (!isset($returnOnlyAirlines[$rCode])) {
+                $returnOnlyAirlines[$rCode] = array('name' => $rName, 'logo' => $rLogo, 'count' => 0, 'min' => PHP_INT_MAX);
+            }
+            $returnOnlyAirlines[$rCode]['count']++;
+            $returnOnlyAirlines[$rCode]['min'] = min($returnOnlyAirlines[$rCode]['min'], $rp);
+        }
+        $rVia = !empty($rFlt['via']) ? strtoupper($rFlt['via']) : (!empty($rFlt['Via']) ? strtoupper($rFlt['Via']) : '');
+        if ($rStops > 0 && !empty($rVia) && !isset($connectingAirports[$rVia])) {
+            $connectingAirports[$rVia] = 1;
+        }
+    }
+    foreach ($returnOnlyAirlines as $rCode => $rInfo) {
+        $airlineData[$rCode] = $rInfo;
+    }
+}
+
+if (!empty($airlineData)) {
+    uasort($airlineData, function($a, $b) {
+        return strcasecmp((string)($a['name'] ?? ''), (string)($b['name'] ?? ''));
+    });
+}
+
 $minPrice = !empty($pricesAll) ? min($pricesAll) : 3500;
 $maxPrice = !empty($pricesAll) ? max($pricesAll) : 12000;
 if ($nonStopMin === PHP_INT_MAX) $nonStopMin = 0;
@@ -232,7 +268,21 @@ $defaultHubs = array(
     'PAT' => 'Patna',
     'NAG' => 'Nagpur',
     'IDR' => 'Indore',
-    'SXR' => 'Srinagar'
+    'SXR' => 'Srinagar',
+    'SHJ' => 'Sharjah',
+    'DXB' => 'Dubai',
+    'AUH' => 'Abu Dhabi',
+    'BAH' => 'Bahrain',
+    'DOH' => 'Doha',
+    'MCT' => 'Muscat',
+    'RUH' => 'Riyadh',
+    'JED' => 'Jeddah',
+    'KWI' => 'Kuwait',
+    'CMB' => 'Colombo',
+    'KUL' => 'Kuala Lumpur',
+    'SIN' => 'Singapore',
+    'BKK' => 'Bangkok',
+    'IST' => 'Istanbul'
 );
 
 $connectingAirportsList = array();
@@ -422,7 +472,7 @@ uasort($connectingAirportsList, function($a, $b) {
                 <?php foreach ($airlineData as $aCode => $aInfo): ?>
                 <label class="airline-filter-row" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:11px; cursor:pointer;">
                     <span class="airline-filter-info" style="display:flex; align-items:center; gap:10px;">
-                        <img src="<?php echo htmlspecialchars($aInfo['logo']); ?>" alt="" class="airline-filter-logo" onerror="this.src='https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png';">
+                        <img src="<?php echo htmlspecialchars($aInfo['logo']); ?>" alt="" class="airline-filter-logo" onerror="this.src='https://ui-avatars.com/api/?name=<?php echo urlencode($aInfo['name']); ?>&background=0d3470&color=fff';">
                         <span style="color:#000000; font-weight:700;"><?php echo htmlspecialchars($aInfo['name']); ?> (<?php echo $aInfo['count']; ?>)</span>
                     </span>
                     <span style="display:flex; align-items:center; gap:10px;">
@@ -621,7 +671,7 @@ uasort($connectingAirportsList, function($a, $b) {
                         <!-- Flight Schedule Header (Akbar Travels layout) -->
                         <div class="rt-group-header">
                             <div class="rt-group-airline">
-                                <img src="<?php echo htmlspecialchars($g['airline_logo']); ?>" alt="<?php echo htmlspecialchars($g['airline_name']); ?>">
+                                <img src="<?php echo htmlspecialchars($g['airline_logo']); ?>" alt="<?php echo htmlspecialchars($g['airline_name']); ?>" onerror="this.src='https://ui-avatars.com/api/?name=<?php echo urlencode($g['airline_name']); ?>&background=0d3470&color=fff';">
                                 <div>
                                     <strong><?php echo htmlspecialchars($g['airline_name']); ?></strong>
                                     <span><?php echo htmlspecialchars($g['flight_number']); ?></span>
@@ -818,7 +868,7 @@ uasort($connectingAirportsList, function($a, $b) {
                         <!-- Flight Schedule Header (Akbar Travels layout) -->
                         <div class="rt-group-header">
                             <div class="rt-group-airline">
-                                <img src="<?php echo htmlspecialchars($rg['airline_logo']); ?>" alt="<?php echo htmlspecialchars($rg['airline_name']); ?>">
+                                <img src="<?php echo htmlspecialchars($rg['airline_logo']); ?>" alt="<?php echo htmlspecialchars($rg['airline_name']); ?>" onerror="this.src='https://ui-avatars.com/api/?name=<?php echo urlencode($rg['airline_name']); ?>&background=0d3470&color=fff';">
                                 <div>
                                     <strong><?php echo htmlspecialchars($rg['airline_name']); ?></strong>
                                     <span><?php echo htmlspecialchars($rg['flight_number']); ?></span>

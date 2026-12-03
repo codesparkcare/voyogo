@@ -466,21 +466,65 @@ class BenzyFlightApi {
 
         $attemptLogIds = array();
         $res = null;
-        // Poll for asynchronous aggregation (up to 4 attempts with progressive backoff)
-        for ($poll = 1; $poll <= 4; $poll++) {
-            $res = $this->callApi($this->getExpSearchUrl, $payload, $token, 'POST', '/flights/GetExpSearch', 7);
+        $accumulated = array();
+        $pollStart = microtime(true);
+        $maxPolls = 15;
+        $maxPollSeconds = 24.0;
+
+        // Poll until Benzy finishes aggregating all suppliers (Complete/Completed === True) or budget expires
+        for ($poll = 1; $poll <= $maxPolls; $poll++) {
+            $res = $this->callApi($this->getExpSearchUrl, $payload, $token, 'POST', '/flights/GetExpSearch', 10);
             if (!empty($res['log_id'])) {
                 $attemptLogIds[] = $res['log_id'];
             }
-            if (!empty($res['data']['Trips'])) {
-                return $this->parseSearchResults($res['data'], $tui, $isMulticity, $multiTrips);
-            }
-            if (isset($res['data']['Completed']) && (string)$res['data']['Completed'] === 'True') {
+
+            if (empty($res['http_code']) || !is_array($res['data'])) {
                 break;
             }
-            if ($poll < 4) {
-                usleep(800000); // 0.8s wait between polls
+
+            if (!empty($res['data']['Trips'])) {
+                $pollBatch = $this->parseSearchResults($res['data'], $tui, $isMulticity, $multiTrips);
+                foreach ($pollBatch as $item) {
+                    $dedupKey = implode('|', array(
+                        (int)($item['trip_index'] ?? 0),
+                        (int)($item['return_identifier'] ?? 0),
+                        strtoupper((string)($item['from_code'] ?? '')),
+                        strtoupper((string)($item['to_code'] ?? '')),
+                        strtoupper((string)($item['flight_number'] ?? '')),
+                        (string)($item['departure_time'] ?? ''),
+                        (string)($item['arrival_time'] ?? ''),
+                        (string)($item['FlightIndex'] ?? ($item['flight_index'] ?? '')),
+                        strtoupper((string)($item['FBC'] ?? '')),
+                        strtoupper((string)($item['FareClass'] ?? '')),
+                        (string)($item['price'] ?? '0'),
+                        (string)($item['JourneyKey'] ?? '')
+                    ));
+                    $accumulated[$dedupKey] = $item;
+                }
             }
+
+            $completedRaw = $res['data']['Completed'] ?? ($res['data']['Complete'] ?? null);
+            $isCompleted = ($completedRaw === true || strcasecmp((string)$completedRaw, 'True') === 0 || (string)$completedRaw === '1');
+            if ($isCompleted) {
+                break;
+            }
+
+            $apiCode = isset($res['data']['Code']) ? (string)$res['data']['Code'] : '';
+            if (!empty($apiCode) && $apiCode !== '200' && empty($res['data']['Trips'])) {
+                break;
+            }
+
+            if ((microtime(true) - $pollStart) >= $maxPollSeconds) {
+                break;
+            }
+
+            if ($poll < $maxPolls) {
+                usleep($poll <= 3 ? 700000 : 1000000);
+            }
+        }
+
+        if (!empty($accumulated)) {
+            return array_values($accumulated);
         }
 
         // If Multicity, strictly return live results only - NEVER inject single-sector dummy flight templates!
@@ -3047,9 +3091,24 @@ class BenzyFlightApi {
             // Handle Benzy standard 'Journey' structure
             if (!empty($trip['Journey']) && is_array($trip['Journey'])) {
                 foreach ($trip['Journey'] as $j) {
-                    $airlineCode = !empty($j['VAC']) ? $j['VAC'] : (!empty($j['Provider']) ? $j['Provider'] : '6E');
-                    $airlineDetails = $this->getAirlineMeta($airlineCode);
-                    $flightNo = !empty($j['FlightNo']) ? $airlineCode . '-' . trim($j['FlightNo']) : $airlineCode . '-101';
+                    $resolvedCarrier = $this->resolveJourneyCarrier($j);
+                    $airlineCode     = $resolvedCarrier['airline_code'];
+                    $macCode         = $resolvedCarrier['mac'];
+                    $vacCode         = $resolvedCarrier['vac'];
+                    $airlineDetails  = $resolvedCarrier['meta'];
+
+                    $rawFn = trim((string)($j['FlightNo'] ?? ''));
+                    if ($rawFn !== '') {
+                        if (preg_match('/^([A-Z0-9]{2})[-\s]+([A-Z0-9]+)$/i', $rawFn, $fnMatch)) {
+                            $flightNo = strtoupper($fnMatch[1]) . '-' . $fnMatch[2];
+                        } elseif (strpos(strtoupper($rawFn), $airlineCode) === 0 && strlen($rawFn) > strlen($airlineCode)) {
+                            $flightNo = $airlineCode . '-' . ltrim(substr($rawFn, strlen($airlineCode)), '- ');
+                        } else {
+                            $flightNo = $airlineCode . '-' . $rawFn;
+                        }
+                    } else {
+                        $flightNo = $airlineCode . '-101';
+                    }
                     $stops = isset($j['Stops']) ? (int)$j['Stops'] : 0;
                     $via = '';
                     if (!empty($j['Connections'][0]['Airport'])) {
@@ -3115,6 +3174,10 @@ class BenzyFlightApi {
                             if (!empty($seg['Fares']) && is_array($seg['Fares'])) {
                                 if (isset($seg['Fares']['GrossFare']) && (float)$seg['Fares']['GrossFare'] > 0) {
                                     $segGrossSum += (float)$seg['Fares']['GrossFare'];
+                                } elseif (isset($seg['Fares']['TotalBaseFare']) && (float)$seg['Fares']['TotalBaseFare'] > 0) {
+                                    $sBase = (float)$seg['Fares']['TotalBaseFare'];
+                                    $sTax  = isset($seg['Fares']['TotalTax']) && (float)$seg['Fares']['TotalTax'] > 0 ? (float)$seg['Fares']['TotalTax'] : 0.0;
+                                    $segGrossSum += ($sBase + $sTax);
                                 } elseif (isset($seg['Fares']['NetFare']) && (float)$seg['Fares']['NetFare'] > 0) {
                                     $segGrossSum += (float)$seg['Fares']['NetFare'];
                                 } elseif (!empty($seg['Fares']['PTCFare'][0]['GrossFare']) && (float)$seg['Fares']['PTCFare'][0]['GrossFare'] > 0) {
@@ -3161,14 +3224,21 @@ class BenzyFlightApi {
                         ? (float)$j['TotalTax']
                         : max(0, $grossFare - $netFare);
 
+                    $segFromCode = !empty($j['Segments'][0]['Flight']['DepartureCode']) ? $j['Segments'][0]['Flight']['DepartureCode'] : '';
+                    $lastSegItem = !empty($j['Segments']) && is_array($j['Segments']) ? end($j['Segments']) : array();
+                    $segToCode   = !empty($lastSegItem['Flight']['ArrivalCode']) ? $lastSegItem['Flight']['ArrivalCode'] : '';
+                    $fromAirportCode = !empty($j['From']) ? strtoupper(trim($j['From'])) : ($segFromCode ? strtoupper(trim($segFromCode)) : 'DEL');
+                    $toAirportCode   = !empty($j['To']) ? strtoupper(trim($j['To'])) : ($segToCode ? strtoupper(trim($segToCode)) : 'BOM');
+                    $returnIdentifier = isset($j['ReturnIdentifier']) ? (int)$j['ReturnIdentifier'] : (($tripIdx === 1 && !$isMulticity) ? 1 : 0);
+
                     $results[] = array(
                         'tui' => !empty($j['TUI']) ? $j['TUI'] : $tui,
                         'airline_code' => $airlineCode,
-                        'airline_name' => !empty($airlineDetails['name']) ? $airlineDetails['name'] : 'IndiGo',
+                        'airline_name' => !empty($airlineDetails['name']) ? $airlineDetails['name'] : ($airlineCode . ' Airlines'),
                         'airline_logo' => !empty($airlineDetails['logo']) ? $airlineDetails['logo'] : '',
                         'flight_number' => $flightNo,
-                        'from_code' => !empty($j['From']) ? $j['From'] : 'DEL',
-                        'to_code' => !empty($j['To']) ? $j['To'] : 'BOM',
+                        'from_code' => $fromAirportCode,
+                        'to_code' => $toAirportCode,
                         'departure_time' => $depTime,
                         'arrival_time' => $arrTime,
                         'duration' => !empty($j['Duration']) ? trim($j['Duration']) : '02h 15m',
@@ -3204,14 +3274,15 @@ class BenzyFlightApi {
                         'flight_index' => !empty($j['Index']) ? $j['Index'] : ($airlineCode . '|1'),
                         'Index' => !empty($j['Index']) ? $j['Index'] : ($airlineCode . '|1'),
                         'FlightIndex' => !empty($j['Index']) ? $j['Index'] : ($airlineCode . '|1'),
-                        'return_identifier' => isset($j['ReturnIdentifier']) ? (int)$j['ReturnIdentifier'] : 0,
+                        'return_identifier' => $returnIdentifier,
                         'trip_index' => $tripIdx,
                         'leg_index' => $tripIdx + 1,
                         'is_multicity' => $isMulticity,
                         'segments' => !empty($j['Segments']) ? $j['Segments'] : array(),
                         'departure_date' => !empty($j['DepartureTime']) ? date('Y-m-d', strtotime($j['DepartureTime'])) : '',
-                        'mac' => !empty($j['MAC']) ? $j['MAC'] : (!empty($j['VAC']) ? $j['VAC'] : $airlineCode),
-                        'MAC' => !empty($j['MAC']) ? $j['MAC'] : (!empty($j['VAC']) ? $j['VAC'] : $airlineCode),
+                        'vac' => $vacCode,
+                        'mac' => $macCode ?: $airlineCode,
+                        'MAC' => $macCode ?: $airlineCode,
                         'fare_type' => !empty($j['FareType']) ? $j['FareType'] : '',
                         'FareType' => !empty($j['FareType']) ? $j['FareType'] : '',
                         'departure_terminal' => !empty($j['DepartureTerminal']) ? $j['DepartureTerminal'] : '',
@@ -3705,16 +3776,171 @@ class BenzyFlightApi {
         return null;
     }
 
-    protected function getAirlineMeta($code) {
-        $meta = array(
-            '6E' => array('name' => 'IndiGo', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png'),
-            'AI' => array('name' => 'Air India', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/AI.png'),
-            'SG' => array('name' => 'SpiceJet', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/SG.png'),
-            'UK' => array('name' => 'Vistara', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/UK.png'),
-            'IX' => array('name' => 'Air India Express', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/IX.png'),
-            'QP' => array('name' => 'Akasa Air', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/QP.png')
+    public function getAirlineCatalog() {
+        static $catalog = null;
+        if ($catalog !== null) {
+            return $catalog;
+        }
+        $names = array(
+            // Indian Domestic & Regional
+            '6E' => 'IndiGo',
+            'AI' => 'Air India',
+            'IX' => 'Air India Express',
+            'I5' => 'Air India Express',
+            'SG' => 'SpiceJet',
+            'QP' => 'Akasa Air',
+            'UK' => 'Vistara',
+            '9I' => 'Alliance Air',
+            'S5' => 'Star Air',
+            'G8' => 'Go First',
+            // Middle East & Gulf
+            'G9' => 'Air Arabia',
+            '3L' => 'Air Arabia Abu Dhabi',
+            'E5' => 'Air Arabia Egypt',
+            '9P' => 'Air Arabia Jordan',
+            'EK' => 'Emirates',
+            'EY' => 'Etihad Airways',
+            'FZ' => 'FLYDUBAI',
+            'GF' => 'Gulf Air',
+            'QR' => 'Qatar Airways',
+            'WY' => 'Oman Air',
+            'SV' => 'Saudia',
+            'XY' => 'flynas',
+            'F3' => 'flyadeal',
+            'KU' => 'Kuwait Airways',
+            'J9' => 'Jazeera Airways',
+            'OV' => 'SalamAir',
+            // South & Southeast / East Asia
+            'UL' => 'SriLankan Airlines',
+            'MH' => 'Malaysia Airlines',
+            'SQ' => 'Singapore Airlines',
+            'TG' => 'Thai Airways',
+            'OD' => 'Batik Air Malaysia',
+            'AK' => 'AirAsia',
+            'FD' => 'Thai AirAsia',
+            'D7' => 'AirAsia X',
+            'TR' => 'Scoot',
+            'BG' => 'Biman Bangladesh',
+            'BS' => 'US-Bangla Airlines',
+            'PK' => 'PIA',
+            'BI' => 'Royal Brunei Airlines',
+            'CX' => 'Cathay Pacific',
+            'NH' => 'ANA',
+            'JL' => 'Japan Airlines',
+            'KE' => 'Korean Air',
+            'OZ' => 'Asiana Airlines',
+            'VN' => 'Vietnam Airlines',
+            'VJ' => 'VietJet Air',
+            'GA' => 'Garuda Indonesia',
+            'PR' => 'Philippine Airlines',
+            'RA' => 'Nepal Airlines',
+            'KB' => 'Druk Air',
+            // Europe, Africa & Americas
+            'BA' => 'British Airways',
+            'VS' => 'Virgin Atlantic',
+            'LH' => 'Lufthansa',
+            'LX' => 'SWISS',
+            'OS' => 'Austrian Airlines',
+            'AF' => 'Air France',
+            'KL' => 'KLM',
+            'TK' => 'Turkish Airlines',
+            'AZ' => 'ITA Airways',
+            'AY' => 'Finnair',
+            'LO' => 'LOT Polish Airlines',
+            'MS' => 'EgyptAir',
+            'ET' => 'Ethiopian Airlines',
+            'KQ' => 'Kenya Airways',
+            'RJ' => 'Royal Jordanian',
+            'ME' => 'Middle East Airlines',
+            'WB' => 'RwandAir',
+            'UA' => 'United Airlines',
+            'AA' => 'American Airlines',
+            'DL' => 'Delta Air Lines',
+            'AC' => 'Air Canada',
+            'QF' => 'Qantas',
+            'HR' => 'Hahn Air'
         );
-        return isset($meta[$code]) ? $meta[$code] : array('name' => $code . ' Airlines', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png');
+        $catalog = array();
+        foreach ($names as $code => $name) {
+            $catalog[$code] = array(
+                'name' => $name,
+                'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/' . $code . '.png'
+            );
+        }
+        return $catalog;
+    }
+
+    public function getAirlineMeta($code, $apiName = '') {
+        $code = strtoupper(trim((string)$code));
+        $catalog = $this->getAirlineCatalog();
+        $cleanApiName = trim((string)$apiName);
+        if (isset($catalog[$code])) {
+            return $catalog[$code];
+        }
+        $displayName = (!empty($cleanApiName) && strtoupper($cleanApiName) !== $code)
+            ? $cleanApiName
+            : (($code ?: 'FL') . ' Airlines');
+        $logoCode = preg_match('/^[A-Z0-9]{2}$/', $code) ? $code : '6E';
+        return array(
+            'name' => $displayName,
+            'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/' . $logoCode . '.png'
+        );
+    }
+
+    protected function extractCarrierCode($raw) {
+        $raw = strtoupper(trim((string)$raw));
+        if ($raw === '') return '';
+        foreach (preg_split('/[|,]/', $raw) as $part) {
+            $token = strtoupper(trim($part));
+            if ($token !== '' && preg_match('/^[A-Z0-9]{2,3}$/', $token)) {
+                return $token;
+            }
+        }
+        return '';
+    }
+
+    protected function resolveJourneyCarrier($j) {
+        $vacCode = $this->extractCarrierCode($j['VAC'] ?? '');
+        $macCode = $this->extractCarrierCode($j['MAC'] ?? '');
+        if ($macCode === '' && !empty($j['Segments'][0]['Flight']['MAC'])) {
+            $macCode = $this->extractCarrierCode($j['Segments'][0]['Flight']['MAC']);
+        }
+        $providerCode = $this->extractCarrierCode($j['Provider'] ?? '');
+
+        // Hahn Air (HR) is a validating plate for interline/multi-carrier tickets; prefer actual operating/marketing carrier
+        if (($vacCode === '' || $vacCode === 'HR') && $macCode !== '' && $macCode !== 'HR') {
+            $airlineCode = $macCode;
+        } elseif ($vacCode !== '') {
+            $airlineCode = $vacCode;
+        } elseif ($macCode !== '') {
+            $airlineCode = $macCode;
+        } elseif ($providerCode !== '') {
+            $airlineCode = $providerCode;
+        } else {
+            $airlineCode = '6E';
+        }
+
+        $apiAirlineName = '';
+        if (!empty($j['AirlineName'])) {
+            foreach (preg_split('/\|/', (string)$j['AirlineName']) as $segName) {
+                $segName = trim($segName);
+                if ($segName === '' || strtoupper($segName) === $airlineCode) {
+                    continue;
+                }
+                if ($airlineCode !== 'HR' && stripos($segName, 'Hahn Air') !== false) {
+                    continue;
+                }
+                $apiAirlineName = $segName;
+                break;
+            }
+        }
+
+        return array(
+            'airline_code' => $airlineCode,
+            'mac'          => $macCode ?: $airlineCode,
+            'vac'          => $vacCode,
+            'meta'         => $this->getAirlineMeta($airlineCode, $apiAirlineName)
+        );
     }
 
     public function getMockFlightResults($from = 'DEL', $to = 'BOM', $date = '', $tui = '', $isConnecting = false) {

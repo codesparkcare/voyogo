@@ -298,7 +298,22 @@ class Franchise extends CI_Controller {
         }
         unset($g);
 
-        return array_values($grouped);
+        $groupedList = array_values($grouped);
+        usort($groupedList, function($a, $b) {
+            $pa = (float)($a['min_price'] ?? 0);
+            $pb = (float)($b['min_price'] ?? 0);
+            if ($pa != $pb) {
+                return ($pa < $pb) ? -1 : 1;
+            }
+            $sa = (int)($a['stops'] ?? 0);
+            $sb = (int)($b['stops'] ?? 0);
+            if ($sa !== $sb) {
+                return ($sa < $sb) ? -1 : 1;
+            }
+            return strcmp((string)($a['departure_time'] ?? ''), (string)($b['departure_time'] ?? ''));
+        });
+
+        return $groupedList;
     }
 
     // =========================================================================
@@ -526,15 +541,7 @@ class Franchise extends CI_Controller {
         $infants   = max(0, (int)($this->input->post('infants') ?: ($this->input->get('infants') ?: 0)));
         $cabin     = strtoupper($this->input->post('cabin') ?: ($this->input->get('cabin') ?: ($this->input->post('cabin_class') ?: ($this->input->get('cabin_class') ?: 'ECONOMY'))));
 
-        $airlineMap = array(
-            '6E' => array('name' => 'IndiGo', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png'),
-            'SG' => array('name' => 'SpiceJet', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/SG.png'),
-            'AI' => array('name' => 'Air India', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/AI.png'),
-            'UK' => array('name' => 'Vistara', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/UK.png'),
-            'QP' => array('name' => 'Akasa Air', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/QP.png'),
-            'I5' => array('name' => 'Air India Express', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/I5.png'),
-            'IX' => array('name' => 'Air India Express', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/IX.png')
-        );
+        $airlineMap = $this->benzyflightapi->getAirlineCatalog();
 
         // Perform search using BenzyFlightApi
         $is_roundtrip = ($trip_type === 'roundtrip');
@@ -563,8 +570,9 @@ class Franchise extends CI_Controller {
         foreach ($rawList as $idx => $item) {
             if (!is_array($item)) continue;
             $code = isset($item['airline_code']) ? strtoupper($item['airline_code']) : (isset($item['AirlineCode']) ? strtoupper($item['AirlineCode']) : '6E');
-            $defaultLogo = isset($airlineMap[$code]) ? $airlineMap[$code]['logo'] : 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png';
-            $defaultName = isset($airlineMap[$code]) ? $airlineMap[$code]['name'] : ($code . ' Airlines');
+            $fallbackMeta = $this->benzyflightapi->getAirlineMeta($code, $item['airline_name'] ?? ($item['AirlineName'] ?? ''));
+            $defaultLogo = isset($airlineMap[$code]) ? $airlineMap[$code]['logo'] : $fallbackMeta['logo'];
+            $defaultName = isset($airlineMap[$code]) ? $airlineMap[$code]['name'] : $fallbackMeta['name'];
 
             $depTime = $item['departure_time'] ?? ($item['DepartureTime'] ?? '06:00');
             $arrTime = $item['arrival_time'] ?? ($item['ArrivalTime'] ?? '08:15');
@@ -638,11 +646,17 @@ class Franchise extends CI_Controller {
             }
             $itemHoldInfo = !empty($item['hold_info']) ? (string)$item['hold_info'] : (!empty($item['HoldInfo']) ? (string)$item['HoldInfo'] : '');
 
+            $rawMacToken = strtoupper(trim(explode('|', (string)($item['mac'] ?? ($item['MAC'] ?? ($item['VAC'] ?? $code))))[0]));
+            $cleanMac = (!empty($rawMacToken) && $rawMacToken !== 'HR') ? $rawMacToken : $code;
+            $resolvedName = (!empty($item['airline_name']) && stripos($item['airline_name'], $code . ' Airlines') !== 0)
+                ? $item['airline_name']
+                : (!empty($item['AirlineName']) && stripos($item['AirlineName'], $code . ' Airlines') !== 0 ? $item['AirlineName'] : $defaultName);
+
             $flightObj = array(
                 'id'            => $item['id'] ?? ('FL_' . $code . '_' . ($idx + 101)),
                 'ResultID'      => !empty($item['tui']) ? $item['tui'] : (!empty($tui) ? $tui : ('FL_' . ($idx + 101))),
-                'airline'       => $item['airline_name'] ?? ($item['AirlineName'] ?? $defaultName),
-                'airline_name'  => $item['airline_name'] ?? ($item['AirlineName'] ?? $defaultName),
+                'airline'       => $resolvedName,
+                'airline_name'  => $resolvedName,
                 'airline_code'  => $code,
                 'airline_logo'  => !empty($item['airline_logo']) ? $item['airline_logo'] : (!empty($item['AirlineLogo']) ? $item['AirlineLogo'] : $defaultLogo),
                 'flight_number' => $item['flight_number'] ?? ($item['FlightNumber'] ?? ($code . '-' . (2000 + $idx))),
@@ -672,8 +686,8 @@ class Franchise extends CI_Controller {
                 'hold_info'     => $itemHoldInfo,
                 'HoldInfo'      => $itemHoldInfo,
                 'return_identifier' => isset($item['return_identifier']) ? (int)$item['return_identifier'] : 0,
-                'mac'           => $item['mac'] ?? ($item['MAC'] ?? ($item['VAC'] ?? $code)),
-                'MAC'           => $item['mac'] ?? ($item['MAC'] ?? ($item['VAC'] ?? $code)),
+                'mac'           => $code,
+                'MAC'           => $cleanMac,
                 'flight_index'  => $item['flight_index'] ?? ($item['Index'] ?? ($item['FlightIndex'] ?? ($code . '|1'))),
                 'Index'         => $item['flight_index'] ?? ($item['Index'] ?? ($item['FlightIndex'] ?? ($code . '|1'))),
                 'FlightIndex'   => $item['flight_index'] ?? ($item['Index'] ?? ($item['FlightIndex'] ?? ($code . '|1'))),
