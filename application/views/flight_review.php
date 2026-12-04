@@ -316,27 +316,28 @@
                 
                 <!-- Flight Summary Card -->
                 <?php
+                $benzyApi = (isset($this) && isset($this->benzyflightapi)) ? $this->benzyflightapi : null;
+                if (!$benzyApi) {
+                    if (!class_exists('BenzyFlightApi')) {
+                        require_once APPPATH . 'libraries/BenzyFlightApi.php';
+                    }
+                    $benzyApi = new BenzyFlightApi();
+                }
                 $rawAcVal = trim((string)($flight['aircraft'] ?? ''));
-                $aircraftDisplay = isset($this->benzyflightapi)
-                    ? ($this->benzyflightapi->formatEquipmentName('', $rawAcVal) ?: '—')
-                    : ($rawAcVal !== '' ? $rawAcVal : '—');
+                $aircraftDisplay = $benzyApi->formatEquipmentName('', $rawAcVal) ?: '—';
 
                 $travelClassDisplay = !empty($flight['cabin_class']) ? ucfirst(strtolower($flight['cabin_class'])) : (!empty($search_query['cabin_class']) ? ucfirst(strtolower($search_query['cabin_class'])) : 'Economy');
 
                 $rawCheckin = !empty($flight['checkin_baggage']) ? $flight['checkin_baggage'] : (!empty($flight['baggage']) ? $flight['baggage'] : '');
-                $checkinDisplay = isset($this->benzyflightapi)
-                    ? ($this->benzyflightapi->formatBaggageLabel($rawCheckin, 'Adult - ', '') ?: 'As per Airline')
-                    : ($rawCheckin !== '' ? $rawCheckin : 'As per Airline');
+                $checkinDisplay = $benzyApi->formatBaggageLabel($rawCheckin, 'Adult - ', '') ?: 'As per Airline';
 
                 $rawCabin = !empty($flight['cabin_baggage']) ? $flight['cabin_baggage'] : 'Adult - 7 Kg';
-                $cabinDisplay = isset($this->benzyflightapi)
-                    ? ($this->benzyflightapi->formatBaggageLabel($rawCabin, 'Adult - ', '7 Kg') ?: 'Adult - 7 Kg')
-                    : $rawCabin;
+                $cabinDisplay = $benzyApi->formatBaggageLabel($rawCabin, 'Adult - ', '7 Kg') ?: 'Adult - 7 Kg';
 
                 $isOnwardConnecting = !empty($flight['stops']) && (int)$flight['stops'] > 0;
-                $onwResolved = isset($this->benzyflightapi) ? $this->benzyflightapi->resolveFlightDisplaySegments($flight) : array('has_real_segments' => false, 'segments' => array(), 'layovers' => array());
-                $onwFromMeta = isset($this->benzyflightapi) ? $this->benzyflightapi->getAirportMeta($flight['from_code'] ?? '', $flight['from_airport'] ?? '') : array('city' => ($flight['from_code'] ?? ''), 'airport_name' => ($flight['from_airport'] ?? ''));
-                $onwToMeta   = isset($this->benzyflightapi) ? $this->benzyflightapi->getAirportMeta($flight['to_code'] ?? '', $flight['to_airport'] ?? '') : array('city' => ($flight['to_code'] ?? ''), 'airport_name' => ($flight['to_airport'] ?? ''));
+                $onwResolved = $benzyApi->resolveFlightDisplaySegments($flight);
+                $onwFromMeta = $benzyApi->getAirportMeta($flight['from_code'] ?? '', $flight['from_airport'] ?? '');
+                $onwToMeta   = $benzyApi->getAirportMeta($flight['to_code'] ?? '', $flight['to_airport'] ?? '');
                 if (!empty($onwResolved['has_real_segments']) && count($onwResolved['segments']) > 1) {
                     $isOnwardConnecting = true;
                 }
@@ -438,7 +439,7 @@
 
                         <div id="flightBoxBody_<?php echo $boxId; ?>">
                         <?php if ($mfIsConnecting):
-                            $segResolved = isset($this->benzyflightapi) ? $this->benzyflightapi->resolveFlightDisplaySegments($mf) : array('has_real_segments' => false, 'segments' => array(), 'layovers' => array());
+                            $segResolved = $benzyApi->resolveFlightDisplaySegments($mf);
                             $segTheme = 'onward';
                             $segLayout = 'review';
                             $fallbackStops = $mfStops;
@@ -809,21 +810,17 @@
                 <!-- Return Flight Summary Card -->
                 <?php
                 $isReturnConnecting = !empty($return_flight['stops']) && (int)$return_flight['stops'] > 0;
-                $retResolved = isset($this->benzyflightapi) ? $this->benzyflightapi->resolveFlightDisplaySegments($return_flight) : array('has_real_segments' => false, 'segments' => array(), 'layovers' => array());
-                $retFromMeta = isset($this->benzyflightapi) ? $this->benzyflightapi->getAirportMeta($return_flight['from_code'] ?? '', $return_flight['from_airport'] ?? '') : array('city' => ($return_flight['from_code'] ?? ''), 'airport_name' => ($return_flight['from_airport'] ?? ''));
-                $retToMeta   = isset($this->benzyflightapi) ? $this->benzyflightapi->getAirportMeta($return_flight['to_code'] ?? '', $return_flight['to_airport'] ?? '') : array('city' => ($return_flight['to_code'] ?? ''), 'airport_name' => ($return_flight['to_airport'] ?? ''));
+                $retResolved = $benzyApi->resolveFlightDisplaySegments($return_flight);
+                $retFromMeta = $benzyApi->getAirportMeta($return_flight['from_code'] ?? '', $return_flight['from_airport'] ?? '');
+                $retToMeta   = $benzyApi->getAirportMeta($return_flight['to_code'] ?? '', $return_flight['to_airport'] ?? '');
                 if (!empty($retResolved['has_real_segments']) && count($retResolved['segments']) > 1) {
                     $isReturnConnecting = true;
                 }
                 $rawRetAc = trim((string)($return_flight['aircraft'] ?? ''));
-                $retAircraft = isset($this->benzyflightapi)
-                    ? ($this->benzyflightapi->formatEquipmentName('', $rawRetAc) ?: $aircraftDisplay)
-                    : ($rawRetAc !== '' ? $rawRetAc : $aircraftDisplay);
+                $retAircraft = $benzyApi->formatEquipmentName('', $rawRetAc) ?: $aircraftDisplay;
                 $retClass   = !empty($return_flight['cabin_class']) ? ucfirst(strtolower($return_flight['cabin_class'])) : $travelClassDisplay;
                 $rawRetIn   = !empty($return_flight['checkin_baggage']) ? $return_flight['checkin_baggage'] : (!empty($return_flight['baggage']) ? $return_flight['baggage'] : '');
-                $retCheckin = (isset($this->benzyflightapi) && $rawRetIn !== '')
-                    ? ($this->benzyflightapi->formatBaggageLabel($rawRetIn, 'Adult - ', '') ?: $checkinDisplay)
-                    : (!empty($return_flight['checkin_baggage']) ? $return_flight['checkin_baggage'] : $checkinDisplay);
+                $retCheckin = $rawRetIn !== '' ? ($benzyApi->formatBaggageLabel($rawRetIn, 'Adult - ', '') ?: $checkinDisplay) : $checkinDisplay;
                 $retCabin   = !empty($return_flight['cabin_baggage']) ? $return_flight['cabin_baggage'] : $cabinDisplay;
                 ?>
                 <div class="flight-summary-main-card" style="background: #ffffff; border-radius: 14px; padding: 24px; margin-bottom: 24px; box-shadow: 0 4px 20px rgba(0,32,90,0.04); border: 1px solid #e2e8f0;">
@@ -1055,21 +1052,32 @@
                     <input type="hidden" name="duration" value="<?php echo htmlspecialchars($flight['duration'] ?? ''); ?>">
                     <input type="hidden" name="stops" value="<?php echo htmlspecialchars($flight['stops'] ?? 0); ?>">
                     <input type="hidden" name="via" value="<?php echo htmlspecialchars($flight['via'] ?? ''); ?>">
+                    <input type="hidden" name="aircraft" value="<?php echo htmlspecialchars($flight['aircraft'] ?? ($flight['equipment_type'] ?? '')); ?>">
+                    <input type="hidden" name="checkin_baggage" value="<?php echo htmlspecialchars($flight['checkin_baggage'] ?? ($flight['baggage'] ?? '')); ?>">
+                    <input type="hidden" name="cabin_baggage" value="<?php echo htmlspecialchars($flight['cabin_baggage'] ?? ''); ?>">
+                    <input type="hidden" name="from_terminal" value="<?php echo htmlspecialchars($flight['from_terminal'] ?? ''); ?>">
+                    <input type="hidden" name="to_terminal" value="<?php echo htmlspecialchars($flight['to_terminal'] ?? ''); ?>">
+                    <input type="hidden" name="arrival_date" value="<?php echo htmlspecialchars($flight['arrival_date'] ?? ''); ?>">
+                    <input type="hidden" name="segments_json" value="<?php echo htmlspecialchars(!empty($flight['segments']) ? json_encode($flight['segments']) : ''); ?>">
+                    <input type="hidden" name="connections_json" value="<?php echo htmlspecialchars(!empty($flight['connections']) ? json_encode($flight['connections']) : ''); ?>">
 
-                    <?php if ($isOnwardConnecting && !empty($segData)): ?>
-                    <input type="hidden" name="leg1_flight_number" value="<?php echo htmlspecialchars($segData['leg1_fn']); ?>">
-                    <input type="hidden" name="leg1_origin" value="<?php echo htmlspecialchars($segData['from_code']); ?>">
-                    <input type="hidden" name="leg1_destination" value="<?php echo htmlspecialchars($segData['via_code']); ?>">
-                    <input type="hidden" name="leg1_dep_time" value="<?php echo htmlspecialchars($segData['leg1_dep']); ?>">
-                    <input type="hidden" name="leg1_arr_time" value="<?php echo htmlspecialchars($segData['leg1_arr']); ?>">
-                    <input type="hidden" name="leg1_duration" value="<?php echo htmlspecialchars($segData['leg1_duration']); ?>">
+                    <?php if (!empty($onwResolved['has_real_segments']) && count($onwResolved['segments']) >= 2):
+                        $leg1Seg = $onwResolved['segments'][0];
+                        $leg2Seg = $onwResolved['segments'][count($onwResolved['segments']) - 1];
+                    ?>
+                    <input type="hidden" name="leg1_flight_number" value="<?php echo htmlspecialchars($leg1Seg['flight_number'] ?? ''); ?>">
+                    <input type="hidden" name="leg1_origin" value="<?php echo htmlspecialchars($leg1Seg['from_code'] ?? ''); ?>">
+                    <input type="hidden" name="leg1_destination" value="<?php echo htmlspecialchars($leg1Seg['to_code'] ?? ''); ?>">
+                    <input type="hidden" name="leg1_dep_time" value="<?php echo htmlspecialchars($leg1Seg['departure_time'] ?? ''); ?>">
+                    <input type="hidden" name="leg1_arr_time" value="<?php echo htmlspecialchars($leg1Seg['arrival_time'] ?? ''); ?>">
+                    <input type="hidden" name="leg1_duration" value="<?php echo htmlspecialchars($leg1Seg['duration'] ?? ''); ?>">
 
-                    <input type="hidden" name="leg2_flight_number" value="<?php echo htmlspecialchars($segData['leg2_fn']); ?>">
-                    <input type="hidden" name="leg2_origin" value="<?php echo htmlspecialchars($segData['via_code']); ?>">
-                    <input type="hidden" name="leg2_destination" value="<?php echo htmlspecialchars($segData['to_code']); ?>">
-                    <input type="hidden" name="leg2_dep_time" value="<?php echo htmlspecialchars($segData['leg2_dep']); ?>">
-                    <input type="hidden" name="leg2_arr_time" value="<?php echo htmlspecialchars($segData['leg2_arr']); ?>">
-                    <input type="hidden" name="leg2_duration" value="<?php echo htmlspecialchars($segData['leg2_duration']); ?>">
+                    <input type="hidden" name="leg2_flight_number" value="<?php echo htmlspecialchars($leg2Seg['flight_number'] ?? ''); ?>">
+                    <input type="hidden" name="leg2_origin" value="<?php echo htmlspecialchars($leg2Seg['from_code'] ?? ''); ?>">
+                    <input type="hidden" name="leg2_destination" value="<?php echo htmlspecialchars($leg2Seg['to_code'] ?? ''); ?>">
+                    <input type="hidden" name="leg2_dep_time" value="<?php echo htmlspecialchars($leg2Seg['departure_time'] ?? ''); ?>">
+                    <input type="hidden" name="leg2_arr_time" value="<?php echo htmlspecialchars($leg2Seg['arrival_time'] ?? ''); ?>">
+                    <input type="hidden" name="leg2_duration" value="<?php echo htmlspecialchars($leg2Seg['duration'] ?? ''); ?>">
                     <?php endif; ?>
 
                     <input type="hidden" name="net_amount" value="<?php echo htmlspecialchars($fBaseFare); ?>">
@@ -1120,21 +1128,32 @@
                     <input type="hidden" name="return_duration" value="<?php echo htmlspecialchars($return_flight['duration']); ?>">
                     <input type="hidden" name="return_stops" value="<?php echo htmlspecialchars($return_flight['stops'] ?? 0); ?>">
                     <input type="hidden" name="return_via" value="<?php echo htmlspecialchars($return_flight['via'] ?? ''); ?>">
+                    <input type="hidden" name="return_aircraft" value="<?php echo htmlspecialchars($return_flight['aircraft'] ?? ($return_flight['equipment_type'] ?? '')); ?>">
+                    <input type="hidden" name="return_checkin_baggage" value="<?php echo htmlspecialchars($return_flight['checkin_baggage'] ?? ($return_flight['baggage'] ?? '')); ?>">
+                    <input type="hidden" name="return_cabin_baggage" value="<?php echo htmlspecialchars($return_flight['cabin_baggage'] ?? ''); ?>">
+                    <input type="hidden" name="return_from_terminal" value="<?php echo htmlspecialchars($return_flight['from_terminal'] ?? ''); ?>">
+                    <input type="hidden" name="return_to_terminal" value="<?php echo htmlspecialchars($return_flight['to_terminal'] ?? ''); ?>">
+                    <input type="hidden" name="return_arrival_date" value="<?php echo htmlspecialchars($return_flight['arrival_date'] ?? ''); ?>">
+                    <input type="hidden" name="return_segments_json" value="<?php echo htmlspecialchars(!empty($return_flight['segments']) ? json_encode($return_flight['segments']) : ''); ?>">
+                    <input type="hidden" name="return_connections_json" value="<?php echo htmlspecialchars(!empty($return_flight['connections']) ? json_encode($return_flight['connections']) : ''); ?>">
 
-                    <?php if (!empty($return_flight['stops']) && (int)$return_flight['stops'] > 0 && !empty($retSegData)): ?>
-                    <input type="hidden" name="ret_leg1_flight_number" value="<?php echo htmlspecialchars($retSegData['leg1_fn']); ?>">
-                    <input type="hidden" name="ret_leg1_origin" value="<?php echo htmlspecialchars($retSegData['from_code']); ?>">
-                    <input type="hidden" name="ret_leg1_destination" value="<?php echo htmlspecialchars($retSegData['via_code']); ?>">
-                    <input type="hidden" name="ret_leg1_dep_time" value="<?php echo htmlspecialchars($retSegData['leg1_dep']); ?>">
-                    <input type="hidden" name="ret_leg1_arr_time" value="<?php echo htmlspecialchars($retSegData['leg1_arr']); ?>">
-                    <input type="hidden" name="ret_leg1_duration" value="<?php echo htmlspecialchars($retSegData['leg1_duration']); ?>">
+                    <?php if (!empty($retResolved['has_real_segments']) && count($retResolved['segments']) >= 2):
+                        $retLeg1Seg = $retResolved['segments'][0];
+                        $retLeg2Seg = $retResolved['segments'][count($retResolved['segments']) - 1];
+                    ?>
+                    <input type="hidden" name="ret_leg1_flight_number" value="<?php echo htmlspecialchars($retLeg1Seg['flight_number'] ?? ''); ?>">
+                    <input type="hidden" name="ret_leg1_origin" value="<?php echo htmlspecialchars($retLeg1Seg['from_code'] ?? ''); ?>">
+                    <input type="hidden" name="ret_leg1_destination" value="<?php echo htmlspecialchars($retLeg1Seg['to_code'] ?? ''); ?>">
+                    <input type="hidden" name="ret_leg1_dep_time" value="<?php echo htmlspecialchars($retLeg1Seg['departure_time'] ?? ''); ?>">
+                    <input type="hidden" name="ret_leg1_arr_time" value="<?php echo htmlspecialchars($retLeg1Seg['arrival_time'] ?? ''); ?>">
+                    <input type="hidden" name="ret_leg1_duration" value="<?php echo htmlspecialchars($retLeg1Seg['duration'] ?? ''); ?>">
 
-                    <input type="hidden" name="ret_leg2_flight_number" value="<?php echo htmlspecialchars($retSegData['leg2_fn']); ?>">
-                    <input type="hidden" name="ret_leg2_origin" value="<?php echo htmlspecialchars($retSegData['via_code']); ?>">
-                    <input type="hidden" name="ret_leg2_destination" value="<?php echo htmlspecialchars($retSegData['to_code']); ?>">
-                    <input type="hidden" name="ret_leg2_dep_time" value="<?php echo htmlspecialchars($retSegData['leg2_dep']); ?>">
-                    <input type="hidden" name="ret_leg2_arr_time" value="<?php echo htmlspecialchars($retSegData['leg2_arr']); ?>">
-                    <input type="hidden" name="ret_leg2_duration" value="<?php echo htmlspecialchars($retSegData['leg2_duration']); ?>">
+                    <input type="hidden" name="ret_leg2_flight_number" value="<?php echo htmlspecialchars($retLeg2Seg['flight_number'] ?? ''); ?>">
+                    <input type="hidden" name="ret_leg2_origin" value="<?php echo htmlspecialchars($retLeg2Seg['from_code'] ?? ''); ?>">
+                    <input type="hidden" name="ret_leg2_destination" value="<?php echo htmlspecialchars($retLeg2Seg['to_code'] ?? ''); ?>">
+                    <input type="hidden" name="ret_leg2_dep_time" value="<?php echo htmlspecialchars($retLeg2Seg['departure_time'] ?? ''); ?>">
+                    <input type="hidden" name="ret_leg2_arr_time" value="<?php echo htmlspecialchars($retLeg2Seg['arrival_time'] ?? ''); ?>">
+                    <input type="hidden" name="ret_leg2_duration" value="<?php echo htmlspecialchars($retLeg2Seg['duration'] ?? ''); ?>">
                     <?php endif; ?>
                     <?php endif; ?>
 

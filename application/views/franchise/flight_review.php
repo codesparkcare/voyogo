@@ -176,6 +176,12 @@
     $initialGrandTotal = $fBaseFare + $fTaxes + $revMarkup + $initialInsurance - $initialDiscount;
 
     $benzyApi = (isset($this) && isset($this->benzyflightapi)) ? $this->benzyflightapi : null;
+    if (!$benzyApi) {
+        if (!class_exists('BenzyFlightApi')) {
+            require_once APPPATH . 'libraries/BenzyFlightApi.php';
+        }
+        $benzyApi = new BenzyFlightApi();
+    }
 ?>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 <div class="flight-review-page-wrap" style="background-color: #f4f7fe; padding: 25px 0 60px 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;">

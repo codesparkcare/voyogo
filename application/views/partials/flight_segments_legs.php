@@ -101,7 +101,11 @@ $fmtSegDur = static function($rawDur) {
                 <span style="font-size: 13px; color: #475569; font-weight: 600; display: block; margin-top: 3px;"><?php echo htmlspecialchars($sDepDate); ?></span>
                 <?php endif; ?>
                 <div class="sector-code" style="font-size: 14.5px; font-weight: 800; color: #0d3470; margin-top: 4px;">
-                    <?php echo htmlspecialchars($seg['from_city'] ?: $seg['from_code']); ?> [<?php echo htmlspecialchars($seg['from_code']); ?>]
+                    <?php
+                        $sFromCode = (string)($seg['from_code'] ?? '');
+                        $sFromCity = !empty($seg['from_city']) ? (string)$seg['from_city'] : $sFromCode;
+                        echo htmlspecialchars($sFromCode !== '' ? ($sFromCity . ' [' . $sFromCode . ']') : $sFromCity);
+                    ?>
                 </div>
                 <div class="sector-airport" style="font-size: 12px; color: #64748b; font-weight: 500; margin-top: 1px;"><?php echo htmlspecialchars($seg['from_airport'] ?? ''); ?></div>
                 <?php if (!empty($seg['from_terminal'])): ?>
@@ -125,7 +129,11 @@ $fmtSegDur = static function($rawDur) {
                 <span style="font-size: 13px; color: #475569; font-weight: 600; display: block; margin-top: 3px;"><?php echo htmlspecialchars($sArrDate); ?></span>
                 <?php endif; ?>
                 <div class="sector-code" style="font-size: 14.5px; font-weight: 800; color: #0d3470; margin-top: 4px;">
-                    <?php echo htmlspecialchars($seg['to_city'] ?: $seg['to_code']); ?> [<?php echo htmlspecialchars($seg['to_code']); ?>]
+                    <?php
+                        $sToCode = (string)($seg['to_code'] ?? '');
+                        $sToCity = !empty($seg['to_city']) ? (string)$seg['to_city'] : $sToCode;
+                        echo htmlspecialchars($sToCode !== '' ? ($sToCity . ' [' . $sToCode . ']') : $sToCity);
+                    ?>
                 </div>
                 <div class="sector-airport" style="font-size: 12px; color: #64748b; font-weight: 500; margin-top: 1px;"><?php echo htmlspecialchars($seg['to_airport'] ?? ''); ?></div>
                 <?php if (!empty($seg['to_terminal'])): ?>
@@ -145,16 +153,28 @@ $fmtSegDur = static function($rawDur) {
 <?php else:
     // Honest single-span rendering when Benzy API did not expose individual connecting legs
     $seg = $segList[0] ?? array();
-    $sAirlineName = !empty($seg['airline_name']) ? $seg['airline_name'] : 'Airline';
-    $sAirlineLogo = !empty($seg['airline_logo']) ? $seg['airline_logo'] : '';
-    $sFlightNo    = !empty($seg['flight_number']) ? $seg['flight_number'] : '';
-    $sAircraft    = !empty($seg['aircraft']) ? $seg['aircraft'] : ($fallbackAc ?: '—');
-    $sClass       = !empty($seg['cabin_class']) ? $seg['cabin_class'] : ($fallbackClass ?: 'Economy');
-    $sCheckin     = !empty($seg['checkin_baggage']) ? $seg['checkin_baggage'] : ($fallbackIn ?: 'As per Airline');
-    $sCabin       = !empty($seg['cabin_baggage']) ? $seg['cabin_baggage'] : ($fallbackCab ?: 'Adult - 7 Kg');
-    $sDepDate     = !empty($seg['departure_date']) ? date('D, d M y', strtotime($seg['departure_date'])) : '';
-    $sArrDate     = !empty($seg['arrival_date']) ? date('D, d M y', strtotime($seg['arrival_date'])) : $sDepDate;
-    $sDur         = $fmtSegDur($seg['duration'] ?? '');
+    $sAirlineName = !empty($seg['airline_name']) ? (string)$seg['airline_name'] : (!empty($fallbackAirlineName) ? (string)$fallbackAirlineName : 'Airline');
+    $sAirlineLogo = !empty($seg['airline_logo']) ? (string)$seg['airline_logo'] : (!empty($fallbackAirlineLogo) ? (string)$fallbackAirlineLogo : '');
+    $sFlightNo    = !empty($seg['flight_number']) ? (string)$seg['flight_number'] : (!empty($fallbackFlightNo) ? (string)$fallbackFlightNo : '');
+    $sAircraft    = !empty($seg['aircraft']) ? (string)$seg['aircraft'] : ($fallbackAc ?: '—');
+    $sClass       = !empty($seg['cabin_class']) ? (string)$seg['cabin_class'] : ($fallbackClass ?: 'Economy');
+    $sCheckin     = !empty($seg['checkin_baggage']) ? (string)$seg['checkin_baggage'] : ($fallbackIn ?: 'As per Airline');
+    $sCabin       = !empty($seg['cabin_baggage']) ? (string)$seg['cabin_baggage'] : ($fallbackCab ?: 'Adult - 7 Kg');
+    $rawDepDate   = !empty($seg['departure_date']) ? $seg['departure_date'] : ($fallbackDepDate ?? '');
+    $rawArrDate   = !empty($seg['arrival_date']) ? $seg['arrival_date'] : (!empty($fallbackArrDate) ? $fallbackArrDate : $rawDepDate);
+    $sDepDate     = !empty($rawDepDate) && strtotime((string)$rawDepDate) !== false ? date('D, d M y', strtotime((string)$rawDepDate)) : '';
+    $sArrDate     = !empty($rawArrDate) && strtotime((string)$rawArrDate) !== false ? date('D, d M y', strtotime((string)$rawArrDate)) : $sDepDate;
+    $sDepTime     = !empty($seg['departure_time']) ? (string)$seg['departure_time'] : (!empty($fallbackDepTime) ? (string)$fallbackDepTime : '');
+    $sArrTime     = !empty($seg['arrival_time']) ? (string)$seg['arrival_time'] : (!empty($fallbackArrTime) ? (string)$fallbackArrTime : '');
+    $sFromCode    = strtoupper(trim((string)($seg['from_code'] ?? ($fallbackFromCode ?? ''))));
+    $sFromCity    = !empty($seg['from_city']) ? (string)$seg['from_city'] : (!empty($fallbackFromCity) ? (string)$fallbackFromCity : $sFromCode);
+    $sFromAirport = !empty($seg['from_airport']) ? (string)$seg['from_airport'] : (!empty($fallbackFromAirport) ? (string)$fallbackFromAirport : '');
+    $sFromTerm    = !empty($seg['from_terminal']) ? (string)$seg['from_terminal'] : (!empty($fallbackFromTerm) ? (string)$fallbackFromTerm : '');
+    $sToCode      = strtoupper(trim((string)($seg['to_code'] ?? ($fallbackToCode ?? ''))));
+    $sToCity      = !empty($seg['to_city']) ? (string)$seg['to_city'] : (!empty($fallbackToCity) ? (string)$fallbackToCity : $sToCode);
+    $sToAirport   = !empty($seg['to_airport']) ? (string)$seg['to_airport'] : (!empty($fallbackToAirport) ? (string)$fallbackToAirport : '');
+    $sToTerm      = !empty($seg['to_terminal']) ? (string)$seg['to_terminal'] : (!empty($fallbackToTerm) ? (string)$fallbackToTerm : '');
+    $sDur         = $fmtSegDur(!empty($seg['duration']) ? $seg['duration'] : ($fallbackDur ?? ''));
     $viaMeta      = $segResolved['via_meta'] ?? null;
     $viaDur       = $segResolved['via_duration'] ?? '';
     $stopsNum     = (int)($fallbackStops ?? 1);
@@ -165,8 +185,10 @@ $fmtSegDur = static function($rawDur) {
                 <img src="<?php echo htmlspecialchars($sAirlineLogo); ?>" alt="logo" style="height: 36px; width: 36px; object-fit: contain; border-radius: 6px; padding: 2px; background: #f8fafc; border: 1px solid #e2e8f0;" onerror="this.src='https://ui-avatars.com/api/?name=<?php echo urlencode($sAirlineName); ?>&background=0d3470&color=fff';">
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <strong style="font-size: 16px; font-weight: 800; color: #0f172a;"><?php echo htmlspecialchars($sAirlineName); ?></strong>
+                    <?php if ($sFlightNo !== ''): ?>
                     <span style="color: #94a3b8; font-weight: 400;">|</span>
                     <span style="font-size: 14px; font-weight: 700; color: #475569;"><?php echo htmlspecialchars($sFlightNo); ?></span>
+                    <?php endif; ?>
                 </div>
             </div>
             <div class="seg-specs-box">
@@ -181,11 +203,11 @@ $fmtSegDur = static function($rawDur) {
         </div>
         <div class="<?php echo $gridClass; ?>" style="<?php echo $isPaymentLayout ? '' : 'display: flex; justify-content: space-between; align-items: center; margin-top: 18px; padding: 0 4px;'; ?>">
             <div class="<?php echo $colClassDep; ?>" style="<?php echo $isPaymentLayout ? '' : 'text-align: left; max-width: 38%;'; ?>">
-                <span class="sector-time" style="font-size: 26px; font-weight: 900; color: #0f172a; display: block; line-height: 1.1;"><?php echo htmlspecialchars($seg['departure_time'] ?? ''); ?></span>
+                <span class="sector-time" style="font-size: 26px; font-weight: 900; color: #0f172a; display: block; line-height: 1.1;"><?php echo htmlspecialchars($sDepTime); ?></span>
                 <?php if ($sDepDate !== ''): ?><span style="font-size: 13px; color: #475569; font-weight: 600; display: block; margin-top: 3px;"><?php echo htmlspecialchars($sDepDate); ?></span><?php endif; ?>
-                <div class="sector-code" style="font-size: 14.5px; font-weight: 800; color: #0d3470; margin-top: 4px;"><?php echo htmlspecialchars(($seg['from_city'] ?: $seg['from_code']) . ' [' . $seg['from_code'] . ']'); ?></div>
-                <div class="sector-airport" style="font-size: 12px; color: #64748b; font-weight: 500; margin-top: 1px;"><?php echo htmlspecialchars($seg['from_airport'] ?? ''); ?></div>
-                <?php if (!empty($seg['from_terminal'])): ?><span class="sector-terminal" style="display: inline-block; font-size: 11px; font-weight: 700; color: #334155; margin-top: 4px;"><?php echo htmlspecialchars($seg['from_terminal']); ?></span><?php endif; ?>
+                <div class="sector-code" style="font-size: 14.5px; font-weight: 800; color: #0d3470; margin-top: 4px;"><?php echo htmlspecialchars($sFromCode !== '' ? ($sFromCity . ' [' . $sFromCode . ']') : $sFromCity); ?></div>
+                <div class="sector-airport" style="font-size: 12px; color: #64748b; font-weight: 500; margin-top: 1px;"><?php echo htmlspecialchars($sFromAirport); ?></div>
+                <?php if ($sFromTerm !== ''): ?><span class="sector-terminal" style="display: inline-block; font-size: 11px; font-weight: 700; color: #334155; margin-top: 4px;"><?php echo htmlspecialchars($sFromTerm); ?></span><?php endif; ?>
             </div>
             <div class="<?php echo $colClassMid; ?>" style="<?php echo $isPaymentLayout ? '' : 'text-align: center; flex: 1; margin: 0 20px;'; ?>">
                 <?php if ($sDur !== ''): ?><span class="sector-duration" style="font-size: 13px; color: #0f172a; font-weight: 800; display: block; margin-bottom: 6px;"><?php echo htmlspecialchars($sDur); ?></span><?php endif; ?>
@@ -196,11 +218,11 @@ $fmtSegDur = static function($rawDur) {
                 <span style="display: inline-block; margin-top: 6px; font-size: 11.5px; font-weight: 700; color: #b45309;"><?php echo $stopsNum . ' ' . ($stopsNum > 1 ? 'Stops' : 'Stop'); ?><?php echo !empty($viaMeta['code']) ? (' via ' . htmlspecialchars($viaMeta['code'])) : (!empty($fallbackVia) ? (' via ' . htmlspecialchars($fallbackVia)) : ''); ?></span>
             </div>
             <div class="<?php echo $colClassArr; ?>" style="<?php echo $isPaymentLayout ? '' : 'text-align: right; max-width: 38%;'; ?>">
-                <span class="sector-time" style="font-size: 26px; font-weight: 900; color: #0f172a; display: block; line-height: 1.1;"><?php echo htmlspecialchars($seg['arrival_time'] ?? ''); ?></span>
+                <span class="sector-time" style="font-size: 26px; font-weight: 900; color: #0f172a; display: block; line-height: 1.1;"><?php echo htmlspecialchars($sArrTime); ?></span>
                 <?php if ($sArrDate !== ''): ?><span style="font-size: 13px; color: #475569; font-weight: 600; display: block; margin-top: 3px;"><?php echo htmlspecialchars($sArrDate); ?></span><?php endif; ?>
-                <div class="sector-code" style="font-size: 14.5px; font-weight: 800; color: #0d3470; margin-top: 4px;"><?php echo htmlspecialchars(($seg['to_city'] ?: $seg['to_code']) . ' [' . $seg['to_code'] . ']'); ?></div>
-                <div class="sector-airport" style="font-size: 12px; color: #64748b; font-weight: 500; margin-top: 1px;"><?php echo htmlspecialchars($seg['to_airport'] ?? ''); ?></div>
-                <?php if (!empty($seg['to_terminal'])): ?><span class="sector-terminal" style="display: inline-block; font-size: 11px; font-weight: 700; color: #334155; margin-top: 4px;"><?php echo htmlspecialchars($seg['to_terminal']); ?></span><?php endif; ?>
+                <div class="sector-code" style="font-size: 14.5px; font-weight: 800; color: #0d3470; margin-top: 4px;"><?php echo htmlspecialchars($sToCode !== '' ? ($sToCity . ' [' . $sToCode . ']') : $sToCity); ?></div>
+                <div class="sector-airport" style="font-size: 12px; color: #64748b; font-weight: 500; margin-top: 1px;"><?php echo htmlspecialchars($sToAirport); ?></div>
+                <?php if ($sToTerm !== ''): ?><span class="sector-terminal" style="display: inline-block; font-size: 11px; font-weight: 700; color: #334155; margin-top: 4px;"><?php echo htmlspecialchars($sToTerm); ?></span><?php endif; ?>
             </div>
         </div>
         <?php if (!empty($viaMeta['full_label'])): ?>

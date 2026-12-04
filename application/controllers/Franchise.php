@@ -2086,6 +2086,9 @@ class Franchise extends CI_Controller {
 
     public function flight_payment() {
         $store = $this->_check_auth();
+        if (!isset($this->benzyflightapi)) {
+            $this->load->library('BenzyFlightApi');
+        }
 
         $sessionBooking = $this->session->userdata('franchise_flight_booking_data') ?: array();
         $reviewPost     = $this->session->userdata('franchise_flight_review_post') ?: array();
@@ -2110,6 +2113,25 @@ class Franchise extends CI_Controller {
         $data['title']         = 'Review & Pay with Store Float - Voyogo B2B';
         $data['flight']        = $sessionBooking['flight'] ?? array();
         $data['return_flight'] = $sessionBooking['return_flight'] ?? array();
+        $combinedPost = array_merge($reviewPost, $addonsPost);
+        if (empty($data['flight']['segments']) && !empty($combinedPost['segments_json'])) {
+            $decSegs = json_decode($combinedPost['segments_json'], true);
+            if (is_array($decSegs)) $data['flight']['segments'] = $decSegs;
+        }
+        if (empty($data['flight']['connections']) && !empty($combinedPost['connections_json'])) {
+            $decConns = json_decode($combinedPost['connections_json'], true);
+            if (is_array($decConns)) $data['flight']['connections'] = $decConns;
+        }
+        if (!empty($data['return_flight'])) {
+            if (empty($data['return_flight']['segments']) && !empty($combinedPost['return_segments_json'])) {
+                $decRetSegs = json_decode($combinedPost['return_segments_json'], true);
+                if (is_array($decRetSegs)) $data['return_flight']['segments'] = $decRetSegs;
+            }
+            if (empty($data['return_flight']['connections']) && !empty($combinedPost['return_connections_json'])) {
+                $decRetConns = json_decode($combinedPost['return_connections_json'], true);
+                if (is_array($decRetConns)) $data['return_flight']['connections'] = $decRetConns;
+            }
+        }
         if (isset($reviewPost['refundable'])) {
             $rVal = ($reviewPost['refundable'] === '1' || $reviewPost['refundable'] === 1 || $reviewPost['refundable'] === true || $reviewPost['refundable'] === 'true');
             $data['flight']['refundable'] = $rVal;
@@ -2130,7 +2152,7 @@ class Franchise extends CI_Controller {
 
         $data['review_post'] = $reviewPost;
         $data['addons_post'] = $addonsPost;
-        $data['post_data']   = array_merge($reviewPost, $addonsPost);
+        $data['post_data']   = $combinedPost;
 
         // Parse passengers
         $passengers    = array();

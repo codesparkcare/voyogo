@@ -16,6 +16,31 @@ $passengers    = $passengers ?? array();
 $total_pax     = max(1, count($passengers));
 
 $benzyApi = (isset($this) && isset($this->benzyflightapi)) ? $this->benzyflightapi : null;
+if (!$benzyApi) {
+    if (!class_exists('BenzyFlightApi')) {
+        require_once APPPATH . 'libraries/BenzyFlightApi.php';
+    }
+    $benzyApi = new BenzyFlightApi();
+}
+if (empty($flight['segments']) && !empty($post_data['segments_json'])) {
+    $decSegs = json_decode((string)$post_data['segments_json'], true);
+    if (is_array($decSegs)) $flight['segments'] = $decSegs;
+}
+if (empty($flight['connections']) && !empty($post_data['connections_json'])) {
+    $decConns = json_decode((string)$post_data['connections_json'], true);
+    if (is_array($decConns)) $flight['connections'] = $decConns;
+}
+if (!empty($return_flight)) {
+    if (empty($return_flight['segments']) && !empty($post_data['return_segments_json'])) {
+        $decRetSegs = json_decode((string)$post_data['return_segments_json'], true);
+        if (is_array($decRetSegs)) $return_flight['segments'] = $decRetSegs;
+    }
+    if (empty($return_flight['connections']) && !empty($post_data['return_connections_json'])) {
+        $decRetConns = json_decode((string)$post_data['return_connections_json'], true);
+        if (is_array($decRetConns)) $return_flight['connections'] = $decRetConns;
+    }
+}
+$nonEmptyPost = array_filter($post_data, static function($v) { return $v !== '' && $v !== null; });
 if (!function_exists('renderHiddenInputs')) {
     function renderHiddenInputs($data, $prefix = '') {
         if (!is_array($data)) return;
@@ -30,11 +55,14 @@ if (!function_exists('renderHiddenInputs')) {
     }
 }
 // Onward flight display vars
-$onwResolved   = $benzyApi ? $benzyApi->resolveFlightDisplaySegments(array_merge($flight, $post_data)) : array('has_real_segments' => false, 'segments' => array(), 'layovers' => array());
+$onwForSegs    = array_merge($nonEmptyPost, array_filter($flight, static function($v) { return $v !== '' && $v !== null; }));
+if (empty($onwForSegs['from_code']) && !empty($nonEmptyPost['origin'])) $onwForSegs['from_code'] = $nonEmptyPost['origin'];
+if (empty($onwForSegs['to_code']) && !empty($nonEmptyPost['destination'])) $onwForSegs['to_code'] = $nonEmptyPost['destination'];
+$onwResolved   = $benzyApi->resolveFlightDisplaySegments($onwForSegs);
 $fromCode      = strtoupper($flight['from_code'] ?? ($post_data['origin'] ?? ''));
 $toCode        = strtoupper($flight['to_code'] ?? ($post_data['destination'] ?? ''));
-$onwFromMeta   = $benzyApi ? $benzyApi->getAirportMeta($fromCode, $flight['from_airport'] ?? '') : array('city' => $fromCode, 'airport_name' => ($flight['from_airport'] ?? ''));
-$onwToMeta     = $benzyApi ? $benzyApi->getAirportMeta($toCode, $flight['to_airport'] ?? '') : array('city' => $toCode, 'airport_name' => ($flight['to_airport'] ?? ''));
+$onwFromMeta   = $benzyApi->getAirportMeta($fromCode, $flight['from_airport'] ?? '');
+$onwToMeta     = $benzyApi->getAirportMeta($toCode, $flight['to_airport'] ?? '');
 
 $airlineName   = $flight['airline_name'] ?? '';
 $airlineLogo   = $flight['airline_logo'] ?? '';
@@ -71,11 +99,24 @@ if (isset($post_data['refundable'])) {
 }
 
 // Return flight display vars (if roundtrip)
-$retResolved    = ($is_roundtrip && $benzyApi) ? $benzyApi->resolveFlightDisplaySegments(array_merge($return_flight ?: array(), $post_data)) : array('has_real_segments' => false, 'segments' => array(), 'layovers' => array());
-$retFromCode    = strtoupper($return_flight['from_code'] ?? $toCode);
-$retToCode      = strtoupper($return_flight['to_code'] ?? $fromCode);
-$retFromMeta    = $benzyApi ? $benzyApi->getAirportMeta($retFromCode, $return_flight['from_airport'] ?? '') : array('city' => $retFromCode, 'airport_name' => ($return_flight['from_airport'] ?? ''));
-$retToMeta      = $benzyApi ? $benzyApi->getAirportMeta($retToCode, $return_flight['to_airport'] ?? '') : array('city' => $retToCode, 'airport_name' => ($return_flight['to_airport'] ?? ''));
+$retForSegs     = array();
+if ($is_roundtrip) {
+    $retForSegs = array_filter((array)$return_flight, static function($v) { return $v !== '' && $v !== null; });
+    if (empty($retForSegs['from_code']) && !empty($nonEmptyPost['return_origin'])) $retForSegs['from_code'] = $nonEmptyPost['return_origin'];
+    if (empty($retForSegs['to_code']) && !empty($nonEmptyPost['return_destination'])) $retForSegs['to_code'] = $nonEmptyPost['return_destination'];
+    if (empty($retForSegs['flight_number']) && !empty($nonEmptyPost['return_flight_number'])) $retForSegs['flight_number'] = $nonEmptyPost['return_flight_number'];
+    if (empty($retForSegs['airline_name']) && !empty($nonEmptyPost['return_airline_name'])) $retForSegs['airline_name'] = $nonEmptyPost['return_airline_name'];
+    if (empty($retForSegs['departure_time']) && !empty($nonEmptyPost['return_departure_time'])) $retForSegs['departure_time'] = $nonEmptyPost['return_departure_time'];
+    if (empty($retForSegs['arrival_time']) && !empty($nonEmptyPost['return_arrival_time'])) $retForSegs['arrival_time'] = $nonEmptyPost['return_arrival_time'];
+    if (empty($retForSegs['departure_date']) && !empty($nonEmptyPost['return_departure_date'])) $retForSegs['departure_date'] = $nonEmptyPost['return_departure_date'];
+    if (empty($retForSegs['duration']) && !empty($nonEmptyPost['return_duration'])) $retForSegs['duration'] = $nonEmptyPost['return_duration'];
+    if (empty($retForSegs['via']) && !empty($nonEmptyPost['return_via'])) $retForSegs['via'] = $nonEmptyPost['return_via'];
+}
+$retResolved    = $is_roundtrip ? $benzyApi->resolveFlightDisplaySegments($retForSegs) : array('has_real_segments' => false, 'segments' => array(), 'layovers' => array());
+$retFromCode    = strtoupper($return_flight['from_code'] ?? ($post_data['return_origin'] ?? $toCode));
+$retToCode      = strtoupper($return_flight['to_code'] ?? ($post_data['return_destination'] ?? $fromCode));
+$retFromMeta    = $benzyApi->getAirportMeta($retFromCode, $return_flight['from_airport'] ?? '');
+$retToMeta      = $benzyApi->getAirportMeta($retToCode, $return_flight['to_airport'] ?? '');
 
 $retAirlineName = $return_flight['airline_name'] ?? '';
 $retAirlineLogo = $return_flight['airline_logo'] ?? '';
@@ -1556,15 +1597,31 @@ $returnSeatAmt     = (float)($post_data['return_selected_seat_amount'] ?? 0);
 
                     <?php if ($isOnwardConnecting): ?>
                         <?php
-                            $segResolved   = $onwResolved;
-                            $segTheme      = 'onward';
-                            $segLayout     = 'payment';
-                            $fallbackStops = $flightStops;
-                            $fallbackVia   = $flight['via'] ?? ($post_data['via'] ?? '');
-                            $fallbackAc    = $aircraftDisplay;
-                            $fallbackClass = $travelClassDisplay;
-                            $fallbackIn    = $checkinDisplay;
-                            $fallbackCab   = $cabinDisplay;
+                            $segResolved         = $onwResolved;
+                            $segTheme            = 'onward';
+                            $segLayout           = 'payment';
+                            $fallbackStops       = $flightStops;
+                            $fallbackVia         = $flight['via'] ?? ($post_data['via'] ?? '');
+                            $fallbackAc          = $aircraftDisplay;
+                            $fallbackClass       = $travelClassDisplay;
+                            $fallbackIn          = $checkinDisplay;
+                            $fallbackCab         = $cabinDisplay;
+                            $fallbackAirlineName = $airlineName;
+                            $fallbackAirlineLogo = $airlineLogo;
+                            $fallbackFlightNo    = $flightNumber;
+                            $fallbackFromCode    = $fromCode;
+                            $fallbackFromCity    = $fromCity;
+                            $fallbackFromAirport = $fromAirport;
+                            $fallbackFromTerm    = $fromTerminal;
+                            $fallbackToCode      = $toCode;
+                            $fallbackToCity      = $toCity;
+                            $fallbackToAirport   = $toAirport;
+                            $fallbackToTerm      = $toTerminal;
+                            $fallbackDepTime     = $depTime;
+                            $fallbackArrTime     = $arrTime;
+                            $fallbackDepDate     = $depDate;
+                            $fallbackArrDate     = $arrDate;
+                            $fallbackDur         = $flightDuration;
                             include(APPPATH . 'views/partials/flight_segments_legs.php');
                         ?>
 
@@ -2086,15 +2143,31 @@ $returnSeatAmt     = (float)($post_data['return_selected_seat_amount'] ?? 0);
 
                     <?php if ($isReturnConnecting): ?>
                         <?php
-                            $segResolved   = $retResolved;
-                            $segTheme      = 'return';
-                            $segLayout     = 'payment';
-                            $fallbackStops = $retStops;
-                            $fallbackVia   = $return_flight['via'] ?? ($post_data['return_via'] ?? '');
-                            $fallbackAc    = $retAircraft;
-                            $fallbackClass = $retClass;
-                            $fallbackIn    = $retCheckin;
-                            $fallbackCab   = $retCabin;
+                            $segResolved         = $retResolved;
+                            $segTheme            = 'return';
+                            $segLayout           = 'payment';
+                            $fallbackStops       = $retStops;
+                            $fallbackVia         = $return_flight['via'] ?? ($post_data['return_via'] ?? '');
+                            $fallbackAc          = $retAircraft;
+                            $fallbackClass       = $retClass;
+                            $fallbackIn          = $retCheckin;
+                            $fallbackCab         = $retCabin;
+                            $fallbackAirlineName = $retAirlineName;
+                            $fallbackAirlineLogo = $retAirlineLogo;
+                            $fallbackFlightNo    = $retFlightNumber;
+                            $fallbackFromCode    = $retFromCode;
+                            $fallbackFromCity    = $retFromCity;
+                            $fallbackFromAirport = $retFromAirport;
+                            $fallbackFromTerm    = $retFromTerminal;
+                            $fallbackToCode      = $retToCode;
+                            $fallbackToCity      = $retToCity;
+                            $fallbackToAirport   = $retToAirport;
+                            $fallbackToTerm      = $retToTerminal;
+                            $fallbackDepTime     = $retDepTime;
+                            $fallbackArrTime     = $retArrTime;
+                            $fallbackDepDate     = $retDepDate;
+                            $fallbackArrDate     = $retArrDate;
+                            $fallbackDur         = $retDuration;
                             include(APPPATH . 'views/partials/flight_segments_legs.php');
                         ?>
 
