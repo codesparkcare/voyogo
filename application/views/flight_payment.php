@@ -15,60 +15,7 @@ $post_data     = $post_data ?? array();
 $passengers    = $passengers ?? array();
 $total_pax     = max(1, count($passengers));
 
-// Airport Database for rich city, airport names, and terminals
-$airportDb = array(
-    'DEL' => array('city' => 'New Delhi', 'name' => 'Indira Gandhi International Airport, Delhi', 'country' => 'India', 'terminal' => 'Terminal 2'),
-    'BOM' => array('city' => 'Mumbai', 'name' => 'Chhatrapati Shivaji Maharaj International Airport, Mumbai', 'country' => 'India', 'terminal' => 'Terminal 2'),
-    'HYD' => array('city' => 'Hyderabad', 'name' => 'Rajiv Gandhi International Airport', 'country' => 'India', 'terminal' => 'Terminal 1'),
-    'BLR' => array('city' => 'Bengaluru', 'name' => 'Kempegowda International Airport', 'country' => 'India', 'terminal' => 'Terminal 1'),
-    'CCU' => array('city' => 'Kolkata', 'name' => 'Netaji Subhash Chandra Bose International Airport', 'country' => 'India', 'terminal' => 'Terminal 1'),
-    'MAA' => array('city' => 'Chennai', 'name' => 'Chennai International Airport', 'country' => 'India', 'terminal' => 'Terminal 1'),
-    'GOI' => array('city' => 'Goa', 'name' => 'Dabolim Airport', 'country' => 'India', 'terminal' => 'Terminal 1'),
-    'GOX' => array('city' => 'Goa MOPA', 'name' => 'Manohar International Airport', 'country' => 'India', 'terminal' => 'Terminal 1'),
-    'AMD' => array('city' => 'Ahmedabad', 'name' => 'Sardar Vallabhbhai Patel International Airport', 'country' => 'India', 'terminal' => 'Terminal 1'),
-    'PNQ' => array('city' => 'Pune', 'name' => 'Pune International Airport', 'country' => 'India', 'terminal' => 'Terminal 1'),
-    'JAI' => array('city' => 'Jaipur', 'name' => 'Jaipur International Airport', 'country' => 'India', 'terminal' => 'Terminal 1'),
-    'LKO' => array('city' => 'Lucknow', 'name' => 'Chaudhary Charan Singh International Airport', 'country' => 'India', 'terminal' => 'Terminal 2'),
-    'COK' => array('city' => 'Kochi', 'name' => 'Cochin International Airport', 'country' => 'India', 'terminal' => 'Terminal 3'),
-    'DXB' => array('city' => 'Dubai', 'name' => 'Dubai International Airport', 'country' => 'United Arab Emirates', 'terminal' => 'Terminal 3'),
-    'SIN' => array('city' => 'Singapore', 'name' => 'Singapore Changi Airport', 'country' => 'Singapore', 'terminal' => 'Terminal 3'),
-    'BKK' => array('city' => 'Bangkok', 'name' => 'Suvarnabhumi Airport', 'country' => 'Thailand', 'terminal' => 'Terminal 1'),
-    'LHR' => array('city' => 'London', 'name' => 'Heathrow Airport', 'country' => 'United Kingdom', 'terminal' => 'Terminal 2'),
-    'DMM' => array('city' => 'Dammam', 'name' => 'King Fahd International Airport', 'country' => 'Saudi Arabia', 'terminal' => 'Terminal 1'),
-    'RUH' => array('city' => 'Riyadh', 'name' => 'King Khalid International Airport', 'country' => 'Saudi Arabia', 'terminal' => 'Terminal 2'),
-    'JED' => array('city' => 'Jeddah', 'name' => 'King Abdulaziz International Airport', 'country' => 'Saudi Arabia', 'terminal' => 'North Terminal'),
-    'NMI' => array('city' => 'Navi Mumbai', 'name' => 'Navi Mumbai International Airport', 'country' => 'India', 'terminal' => 'Terminal 1')
-);
-
-if (!function_exists('parseTimeToMins')) {
-    function parseTimeToMins($timeStr) {
-        if (preg_match('/(\d{1,2}):(\d{2})/', (string)$timeStr, $m)) {
-            return (int)$m[1] * 60 + (int)$m[2];
-        }
-        return 0;
-    }
-}
-if (!function_exists('minsToTimeStr')) {
-    function minsToTimeStr($mins) {
-        $mins = ($mins % 1440 + 1440) % 1440;
-        $h = floor($mins / 60);
-        $m = $mins % 60;
-        return sprintf('%02d:%02d', $h, $m);
-    }
-}
-if (!function_exists('formatMinsDuration')) {
-    function formatMinsDuration($mins) {
-        $h = floor($mins / 60);
-        $m = $mins % 60;
-        if ($h > 0 && $m > 0) {
-            return sprintf('%02d Hr. %02d Min.', $h, $m);
-        } elseif ($h > 0) {
-            return sprintf('%02d Hr.', $h);
-        } else {
-            return sprintf('%02d Min.', $m);
-        }
-    }
-}
+$benzyApi = (isset($this) && isset($this->benzyflightapi)) ? $this->benzyflightapi : null;
 if (!function_exists('renderHiddenInputs')) {
     function renderHiddenInputs($data, $prefix = '') {
         if (!is_array($data)) return;
@@ -82,169 +29,83 @@ if (!function_exists('renderHiddenInputs')) {
         }
     }
 }
-if (!function_exists('buildConnectingFlightSegments')) {
-    function buildConnectingFlightSegments($flt, $airportDb) {
-        if (!empty($flt['segments']) && is_array($flt['segments']) && count($flt['segments']) >= 2) {
-            $seg1 = $flt['segments'][0];
-            $seg2 = $flt['segments'][1];
-            
-            $fromCode = strtoupper($seg1['from_code'] ?? ($flt['from_code'] ?? 'DEL'));
-            $viaCode  = strtoupper($seg1['to_code'] ?? ($seg2['from_code'] ?? 'HYD'));
-            $toCode   = strtoupper($seg2['to_code'] ?? ($flt['to_code'] ?? 'BOM'));
-            
-            $fromInfo = $airportDb[$fromCode] ?? array('city' => $seg1['from_city'] ?? $fromCode, 'name' => $seg1['from_airport'] ?? ($fromCode . ' Airport'), 'country' => 'India', 'terminal' => $seg1['from_terminal'] ?? 'Terminal 2');
-            $viaInfo  = $airportDb[$viaCode] ?? array('city' => $seg1['to_city'] ?? ($seg2['from_city'] ?? $viaCode), 'name' => $seg1['to_airport'] ?? ($viaCode . ' Airport'), 'country' => 'India', 'terminal' => $seg2['from_terminal'] ?? 'Terminal 1');
-            $toInfo   = $airportDb[$toCode] ?? array('city' => $seg2['to_city'] ?? $toCode, 'name' => $seg2['to_airport'] ?? ($toCode . ' Airport'), 'country' => 'India', 'terminal' => $seg2['to_terminal'] ?? 'Terminal 2');
-            
-            $dep1 = $seg1['departure_time'] ?? ($flt['departure_time'] ?? '07:15');
-            $arr1 = $seg1['arrival_time'] ?? '09:20';
-            $dep2 = $seg2['departure_time'] ?? '10:59';
-            $arr2 = $seg2['arrival_time'] ?? ($flt['arrival_time'] ?? '12:45');
-            
-            $depM1 = parseTimeToMins($dep1);
-            $arrM1 = parseTimeToMins($arr1);
-            if ($arrM1 < $depM1) $arrM1 += 1440;
-            $dur1 = $arrM1 - $depM1;
-            
-            $depM2 = parseTimeToMins($dep2);
-            $arrM2 = parseTimeToMins($arr2);
-            if ($arrM2 < $depM2) $arrM2 += 1440;
-            $dur2 = $arrM2 - $depM2;
-            
-            $layM = $depM2 - $arrM1;
-            if ($layM < 0) $layM += 1440;
-            if ($layM <= 0) $layM = 99;
-            
-            return array(
-                'from_info' => $fromInfo,
-                'to_info' => $toInfo,
-                'via_info' => $viaInfo,
-                'from_code' => $fromCode,
-                'to_code' => $toCode,
-                'via_code' => $viaCode,
-                'leg1_fn' => $seg1['flight_number'] ?? ($flt['flight_number'] ?? '6E-5021'),
-                'leg2_fn' => $seg2['flight_number'] ?? ($flt['flight_number'] ?? '6E-5039'),
-                'leg1_dep' => $dep1,
-                'leg1_arr' => $arr1,
-                'leg1_duration' => formatMinsDuration($dur1),
-                'layover_duration' => sprintf('%02dh:%02dm', floor($layM / 60), $layM % 60),
-                'leg2_dep' => $dep2,
-                'leg2_arr' => $arr2,
-                'leg2_duration' => formatMinsDuration($dur2),
-            );
-        }
-
-        $depMins = parseTimeToMins($flt['departure_time'] ?? '07:15');
-        $arrMins = parseTimeToMins($flt['arrival_time'] ?? '12:45');
-        if ($arrMins < $depMins) {
-            $arrMins += 1440;
-        }
-        $totalJourneyMins = $arrMins - $depMins;
-        if ($totalJourneyMins <= 60) {
-            $totalJourneyMins = 330;
-        }
-
-        $leg1Mins = max(60, (int)round($totalJourneyMins * 0.38));
-        $layoverMins = max(45, (int)round($totalJourneyMins * 0.30));
-        $leg2Mins = $totalJourneyMins - $leg1Mins - $layoverMins;
-        if ($leg2Mins < 45) {
-            $leg2Mins = 55;
-            $layoverMins = max(40, $totalJourneyMins - $leg1Mins - $leg2Mins);
-        }
-
-        $leg1Dep = $flt['departure_time'] ?? '07:15';
-        $leg1ArrMins = $depMins + $leg1Mins;
-        $leg1Arr = minsToTimeStr($leg1ArrMins);
-
-        $leg2DepMins = $leg1ArrMins + $layoverMins;
-        $leg2Dep = minsToTimeStr($leg2DepMins);
-        $leg2Arr = $flt['arrival_time'] ?? '12:45';
-
-        $fromCode = strtoupper($flt['from_code'] ?? ($flt['leg1_origin'] ?? 'DEL'));
-        $toCode = strtoupper($flt['to_code'] ?? ($flt['leg2_destination'] ?? 'BOM'));
-        $viaCode = !empty($flt['via']) ? strtoupper($flt['via']) : (!empty($flt['leg1_destination']) ? strtoupper($flt['leg1_destination']) : 'GOX');
-        if ($viaCode === $fromCode || $viaCode === $toCode) {
-            $viaCode = ($fromCode === 'GOX' || $toCode === 'GOX') ? 'HYD' : 'GOX';
-        }
-
-        $fromInfo = $airportDb[$fromCode] ?? array('city' => ($flt['from_city'] ?? $fromCode), 'name' => ($flt['from_airport'] ?? $fromCode . ' Airport'), 'country' => 'India', 'terminal' => ($flt['from_terminal'] ?? 'Terminal 2'));
-        $toInfo = $airportDb[$toCode] ?? array('city' => ($flt['to_city'] ?? $toCode), 'name' => ($flt['to_airport'] ?? $toCode . ' Airport'), 'country' => 'India', 'terminal' => ($flt['to_terminal'] ?? 'Terminal 1'));
-        $viaInfo = $airportDb[$viaCode] ?? array('city' => ($airportDb[$viaCode]['city'] ?? $viaCode), 'name' => ($airportDb[$viaCode]['name'] ?? $viaCode . ' Airport'), 'country' => 'India', 'terminal' => 'Terminal 1');
-
-        $fn1 = $flt['leg1_flight_number'] ?? ($flt['flight_number'] ?? 'SG-304');
-        $fn2 = $flt['leg2_flight_number'] ?? '';
-        if (empty($fn2)) {
-            if (preg_match('/^([A-Z0-9]{2})[-\s]?(\d+)$/i', trim($fn1), $fnM)) {
-                $fn2 = strtoupper($fnM[1]) . '-' . ((int)$fnM[2] + 18);
-            } else {
-                $fn2 = $fn1 . 'B';
-            }
-        }
-
-        return array(
-            'from_info' => $fromInfo,
-            'to_info' => $toInfo,
-            'via_info' => $viaInfo,
-            'from_code' => $fromCode,
-            'to_code' => $toCode,
-            'via_code' => $viaCode,
-            'leg1_fn' => $fn1,
-            'leg2_fn' => $fn2,
-            'leg1_dep' => $leg1Dep,
-            'leg1_arr' => $leg1Arr,
-            'leg1_duration' => formatMinsDuration($leg1Mins),
-            'layover_duration' => sprintf('%02dh:%02dm', floor($layoverMins / 60), $layoverMins % 60),
-            'leg2_dep' => $leg2Dep,
-            'leg2_arr' => $leg2Arr,
-            'leg2_duration' => formatMinsDuration($leg2Mins),
-        );
-    }
-}
-
 // Onward flight display vars
-$airlineName   = $flight['airline_name'] ?? 'IndiGo';
-$airlineLogo   = $flight['airline_logo'] ?? 'https://imgak.akbartravels.com/airline-logo/6E.png';
-$flightNumber  = $flight['flight_number'] ?? '6E-5021';
-$depTime       = $flight['departure_time'] ?? '07:15';
-$arrTime       = $flight['arrival_time'] ?? '12:45';
-$depDate       = $flight['departure_date'] ?? date('Y-m-d', strtotime('+3 days'));
-$arrDate       = $flight['arrival_date'] ?? $depDate;
-$fromCity      = $flight['from_city'] ?? 'New Delhi';
-$fromCode      = $flight['from_code'] ?? 'DEL';
-$fromAirport   = $flight['from_airport'] ?? 'Indira Gandhi International Airport, Delhi';
-$fromTerminal  = $flight['from_terminal'] ?? 'Terminal 2';
-$toCity        = $flight['to_city'] ?? 'Mumbai';
-$toCode        = $flight['to_code'] ?? 'BOM';
-$toAirport     = $flight['to_airport'] ?? 'Chhatrapati Shivaji Maharaj International Airport, Mumbai';
-$toTerminal    = $flight['to_terminal'] ?? 'Terminal 2';
-$flightDuration = $flight['duration'] ?? '05h 30m';
+$onwResolved   = $benzyApi ? $benzyApi->resolveFlightDisplaySegments(array_merge($flight, $post_data)) : array('has_real_segments' => false, 'segments' => array(), 'layovers' => array());
+$fromCode      = strtoupper($flight['from_code'] ?? ($post_data['origin'] ?? ''));
+$toCode        = strtoupper($flight['to_code'] ?? ($post_data['destination'] ?? ''));
+$onwFromMeta   = $benzyApi ? $benzyApi->getAirportMeta($fromCode, $flight['from_airport'] ?? '') : array('city' => $fromCode, 'airport_name' => ($flight['from_airport'] ?? ''));
+$onwToMeta     = $benzyApi ? $benzyApi->getAirportMeta($toCode, $flight['to_airport'] ?? '') : array('city' => $toCode, 'airport_name' => ($flight['to_airport'] ?? ''));
+
+$airlineName   = $flight['airline_name'] ?? '';
+$airlineLogo   = $flight['airline_logo'] ?? '';
+$flightNumber  = $flight['flight_number'] ?? '';
+$depTime       = $flight['departure_time'] ?? '';
+$arrTime       = $flight['arrival_time'] ?? '';
+$depDate       = $flight['departure_date'] ?? date('Y-m-d');
+$arrDate       = !empty($flight['arrival_date']) ? $flight['arrival_date'] : (!empty($onwResolved['segments']) ? ($onwResolved['segments'][count($onwResolved['segments']) - 1]['arrival_date'] ?? $depDate) : $depDate);
+$fromCity      = !empty($flight['from_city']) ? $flight['from_city'] : ($onwFromMeta['city'] ?: $fromCode);
+$fromAirport   = !empty($flight['from_airport']) ? $flight['from_airport'] : ($onwFromMeta['airport_name'] ?: $fromCode);
+$fromTerminal  = $flight['from_terminal'] ?? '';
+$toCity        = !empty($flight['to_city']) ? $flight['to_city'] : ($onwToMeta['city'] ?: $toCode);
+$toAirport     = !empty($flight['to_airport']) ? $flight['to_airport'] : ($onwToMeta['airport_name'] ?: $toCode);
+$toTerminal    = $flight['to_terminal'] ?? '';
+$flightDuration = !empty($flight['duration']) ? $flight['duration'] : '—';
 $flightStops   = (int)($flight['stops'] ?? ($post_data['stops'] ?? 0));
 $isOnwardConnecting = ($flightStops > 0);
-$segData = $isOnwardConnecting ? buildConnectingFlightSegments(array_merge($flight, $post_data), $airportDb) : null;
+$segData = null;
+if (!empty($onwResolved['has_real_segments']) && count($onwResolved['segments']) === 2) {
+    $sFirst = $onwResolved['segments'][0];
+    $sLast  = $onwResolved['segments'][1];
+    $mVia   = $benzyApi ? $benzyApi->getAirportMeta($sFirst['to_code'] ?? '', $sFirst['to_airport'] ?? '') : array('city' => ($sFirst['to_code'] ?? ''));
+    $segData = array(
+        'from_info' => array('city' => (!empty($sFirst['from_city']) ? $sFirst['from_city'] : $fromCity)),
+        'via_info'  => array('city' => (!empty($mVia['city']) ? $mVia['city'] : ($sFirst['to_code'] ?? ''))),
+        'to_info'   => array('city' => (!empty($sLast['to_city']) ? $sLast['to_city'] : $toCity)),
+        'leg1_fn'   => $sFirst['flight_number'] ?? $flightNumber,
+        'leg2_fn'   => $sLast['flight_number'] ?? '',
+    );
+}
 $isRefundable  = !empty($flight['refundable']);
 if (isset($post_data['refundable'])) {
     $isRefundable = ($post_data['refundable'] === '1' || $post_data['refundable'] === 1 || $post_data['refundable'] === true || $post_data['refundable'] === 'true');
 }
 
 // Return flight display vars (if roundtrip)
-$retAirlineName = $return_flight['airline_name'] ?? 'Air India';
-$retAirlineLogo = $return_flight['airline_logo'] ?? 'https://imgak.akbartravels.com/airline-logo/AI.png';
-$retFlightNumber = $return_flight['flight_number'] ?? 'AI-632';
-$retDepTime    = $return_flight['departure_time'] ?? '19:45';
-$retArrTime    = $return_flight['arrival_time'] ?? '01:00';
-$retDepDate    = $return_flight['departure_date'] ?? date('Y-m-d', strtotime('+7 days'));
-$retArrDate    = $return_flight['arrival_date'] ?? $retDepDate;
-$retFromCity   = $return_flight['from_city'] ?? $toCity;
-$retFromCode   = $return_flight['from_code'] ?? $toCode;
-$retFromAirport = $return_flight['from_airport'] ?? $toAirport;
-$retFromTerminal = $return_flight['from_terminal'] ?? $toTerminal;
-$retToCity     = $return_flight['to_city'] ?? $fromCity;
-$retToCode     = $return_flight['to_code'] ?? $fromCode;
-$retToAirport  = $return_flight['to_airport'] ?? $fromAirport;
-$retToTerminal = $return_flight['to_terminal'] ?? $fromTerminal;
-$retStops      = (int)($return_flight['stops'] ?? ($post_data['return_stops'] ?? 0));
+$retResolved    = ($is_roundtrip && $benzyApi) ? $benzyApi->resolveFlightDisplaySegments(array_merge($return_flight ?: array(), $post_data)) : array('has_real_segments' => false, 'segments' => array(), 'layovers' => array());
+$retFromCode    = strtoupper($return_flight['from_code'] ?? $toCode);
+$retToCode      = strtoupper($return_flight['to_code'] ?? $fromCode);
+$retFromMeta    = $benzyApi ? $benzyApi->getAirportMeta($retFromCode, $return_flight['from_airport'] ?? '') : array('city' => $retFromCode, 'airport_name' => ($return_flight['from_airport'] ?? ''));
+$retToMeta      = $benzyApi ? $benzyApi->getAirportMeta($retToCode, $return_flight['to_airport'] ?? '') : array('city' => $retToCode, 'airport_name' => ($return_flight['to_airport'] ?? ''));
+
+$retAirlineName = $return_flight['airline_name'] ?? '';
+$retAirlineLogo = $return_flight['airline_logo'] ?? '';
+$retFlightNumber = $return_flight['flight_number'] ?? '';
+$retDepTime     = $return_flight['departure_time'] ?? '';
+$retArrTime     = $return_flight['arrival_time'] ?? '';
+$retDepDate     = $return_flight['departure_date'] ?? date('Y-m-d');
+$retArrDate     = !empty($return_flight['arrival_date']) ? $return_flight['arrival_date'] : (!empty($retResolved['segments']) ? ($retResolved['segments'][count($retResolved['segments']) - 1]['arrival_date'] ?? $retDepDate) : $retDepDate);
+$retFromCity    = !empty($return_flight['from_city']) ? $return_flight['from_city'] : ($retFromMeta['city'] ?: $retFromCode);
+$retFromAirport = !empty($return_flight['from_airport']) ? $return_flight['from_airport'] : ($retFromMeta['airport_name'] ?: $retFromCode);
+$retFromTerminal = $return_flight['from_terminal'] ?? '';
+$retToCity      = !empty($return_flight['to_city']) ? $return_flight['to_city'] : ($retToMeta['city'] ?: $retToCode);
+$retToAirport   = !empty($return_flight['to_airport']) ? $return_flight['to_airport'] : ($retToMeta['airport_name'] ?: $retToCode);
+$retToTerminal  = $return_flight['to_terminal'] ?? '';
+$retDuration    = !empty($return_flight['duration']) ? $return_flight['duration'] : '—';
+$retStops       = (int)($return_flight['stops'] ?? ($post_data['return_stops'] ?? 0));
 $isReturnConnecting = ($retStops > 0);
-$retSegData = $isReturnConnecting ? buildConnectingFlightSegments(array_merge($return_flight ?: array(), $post_data), $airportDb) : null;
+$retSegData = null;
+if ($is_roundtrip && !empty($retResolved['has_real_segments']) && count($retResolved['segments']) === 2) {
+    $rFirst = $retResolved['segments'][0];
+    $rLast  = $retResolved['segments'][1];
+    $rmVia  = $benzyApi ? $benzyApi->getAirportMeta($rFirst['to_code'] ?? '', $rFirst['to_airport'] ?? '') : array('city' => ($rFirst['to_code'] ?? ''));
+    $retSegData = array(
+        'from_info' => array('city' => (!empty($rFirst['from_city']) ? $rFirst['from_city'] : $retFromCity)),
+        'via_info'  => array('city' => (!empty($rmVia['city']) ? $rmVia['city'] : ($rFirst['to_code'] ?? ''))),
+        'to_info'   => array('city' => (!empty($rLast['to_city']) ? $rLast['to_city'] : $retToCity)),
+        'leg1_fn'   => $rFirst['flight_number'] ?? $retFlightNumber,
+        'leg2_fn'   => $rLast['flight_number'] ?? '',
+    );
+}
 $retIsRefundable = !empty($return_flight['refundable']);
 
 if (isset($post_data['return_refundable'])) {
@@ -252,15 +113,40 @@ if (isset($post_data['return_refundable'])) {
 }
 
 // Travel Class, Aircraft and Baggage allowances
-$aircraftDisplay    = !empty($flight['aircraft']) ? strtoupper(trim($flight['aircraft'])) : 'BOEING';
+$rawAcVal           = $flight['aircraft'] ?? ($flight['equipment_type'] ?? ($post_data['aircraft'] ?? ''));
+$aircraftDisplay    = $benzyApi
+    ? ($benzyApi->formatEquipmentName('', $rawAcVal) ?: '—')
+    : (!empty($rawAcVal) ? strtoupper(trim($rawAcVal)) : '—');
 $travelClassDisplay = $post_data['cabin_class'] ?? ($search_query['cabin_class'] ?? ($flight['cabin_class'] ?? 'Economy'));
-$checkinDisplay     = $flight['checkin_baggage'] ?? 'Adult - 15Kg';
-$cabinDisplay       = $flight['cabin_baggage'] ?? 'Adult - 7Kg';
+$rawCheckin         = !empty($flight['checkin_baggage']) ? $flight['checkin_baggage'] : (!empty($flight['baggage']) ? $flight['baggage'] : ($post_data['checkin_baggage'] ?? ''));
+$checkinDisplay     = $benzyApi
+    ? ($benzyApi->formatBaggageLabel($rawCheckin, 'Adult - ', '') ?: 'As per Airline')
+    : (!empty($rawCheckin) ? $rawCheckin : 'As per Airline');
+$rawCabin           = !empty($flight['cabin_baggage']) ? $flight['cabin_baggage'] : ($post_data['cabin_baggage'] ?? '');
+$cabinDisplay       = $benzyApi
+    ? ($benzyApi->formatBaggageLabel($rawCabin, 'Adult - ', '7 Kg') ?: 'Adult - 7 Kg')
+    : (!empty($rawCabin) ? $rawCabin : 'Adult - 7 Kg');
 
-$retAircraft = !empty($return_flight['aircraft']) ? strtoupper(trim($return_flight['aircraft'])) : 'BOEING';
-$retClass    = !empty($return_flight['cabin_class']) ? ucfirst(strtolower($return_flight['cabin_class'])) : $travelClassDisplay;
-$retCheckin  = !empty($return_flight['checkin_baggage']) ? $return_flight['checkin_baggage'] : $checkinDisplay;
-$retCabin    = !empty($return_flight['cabin_baggage']) ? $return_flight['cabin_baggage'] : $cabinDisplay;
+$rawRetAc           = $return_flight['aircraft'] ?? ($return_flight['equipment_type'] ?? ($post_data['return_aircraft'] ?? ''));
+$retAircraft        = $benzyApi
+    ? ($benzyApi->formatEquipmentName('', $rawRetAc) ?: $aircraftDisplay)
+    : (!empty($rawRetAc) ? strtoupper(trim($rawRetAc)) : $aircraftDisplay);
+$retClass           = !empty($return_flight['cabin_class']) ? ucfirst(strtolower($return_flight['cabin_class'])) : $travelClassDisplay;
+$rawRetIn           = !empty($return_flight['checkin_baggage']) ? $return_flight['checkin_baggage'] : (!empty($return_flight['baggage']) ? $return_flight['baggage'] : ($post_data['return_checkin_baggage'] ?? ''));
+$retCheckin         = $benzyApi
+    ? ($benzyApi->formatBaggageLabel($rawRetIn, 'Adult - ', '') ?: $checkinDisplay)
+    : (!empty($rawRetIn) ? $rawRetIn : $checkinDisplay);
+$rawRetCab          = !empty($return_flight['cabin_baggage']) ? $return_flight['cabin_baggage'] : ($post_data['return_cabin_baggage'] ?? '');
+$retCabin           = $benzyApi
+    ? ($benzyApi->formatBaggageLabel($rawRetCab, 'Adult - ', '7 Kg') ?: $cabinDisplay)
+    : (!empty($rawRetCab) ? $rawRetCab : $cabinDisplay);
+
+$includedBagTextOnward = (!empty($checkinDisplay) && stripos($checkinDisplay, 'As per Airline') === false)
+    ? trim(preg_replace('/^Adult\s*-\s*/i', '', $checkinDisplay)) . ' Included'
+    : 'Included Baggage (As per Airline)';
+$includedBagTextReturn = (!empty($retCheckin) && stripos($retCheckin, 'As per Airline') === false)
+    ? trim(preg_replace('/^Adult\s*-\s*/i', '', $retCheckin)) . ' Included'
+    : 'Included Baggage (As per Airline)';
 
 // Contact Info
 $contactName  = $post_data['contact_name'] ?? 'Voyogo Traveller';
@@ -1669,143 +1555,18 @@ $returnSeatAmt     = (float)($post_data['return_selected_seat_amount'] ?? 0);
                     </div>
 
                     <?php if ($isOnwardConnecting): ?>
-                        <!-- 1+ Stop Connecting Flight View (Screenshot 2 Match) -->
-                        <?php if (empty($segData)) { $segData = buildConnectingFlightSegments(array_merge($flight, $post_data), $airportDb); } ?>
-
-                        
-                        <!-- Segment 1 (Origin -> Layover) -->
-                        <div style="padding-top: 6px;">
-                            <div class="seg-header-row" style="display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 16px;">
-                                <div style="display: flex; align-items: center; gap: 12px;">
-                                    <img src="<?php echo htmlspecialchars($airlineLogo); ?>" alt="logo" style="height: 38px; width: 38px; object-fit: contain; border-radius: 6px; padding: 2px; background: #f8fafc; border: 1px solid #e2e8f0;" onerror="this.src='https://ui-avatars.com/api/?name=<?php echo urlencode($airlineName); ?>&background=0d3470&color=fff';">
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <strong style="font-size: 16px; font-weight: 800; color: #0f172a;"><?php echo htmlspecialchars($airlineName); ?></strong>
-                                        <span style="color: #94a3b8; font-weight: 400;">|</span>
-                                        <span style="font-size: 14px; font-weight: 700; color: #475569;"><?php echo htmlspecialchars($segData['leg1_fn']); ?></span>
-                                    </div>
-                                </div>
-                                <div class="seg-specs-box">
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Aircraft</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($aircraftDisplay); ?></strong>
-                                    </div>
-                                    <div class="seg-specs-divider"></div>
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Travel Class</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($travelClassDisplay); ?></strong>
-                                    </div>
-                                    <div class="seg-specs-divider"></div>
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Check-In Baggage</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($checkinDisplay); ?></strong>
-                                    </div>
-                                    <div class="seg-specs-divider"></div>
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Cabin Baggage</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($cabinDisplay); ?></strong>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="connecting-flight-schedule-grid">
-                                <div class="connecting-schedule-col dep-col">
-                                    <span style="font-size: 26px; font-weight: 900; color: #0f172a; display: block; line-height: 1.1;"><?php echo htmlspecialchars($segData['leg1_dep']); ?></span>
-                                    <span style="font-size: 13px; color: #475569; font-weight: 600; display: block; margin-top: 3px;"><?php echo date('D, d M y', strtotime($depDate)); ?></span>
-                                    <div style="font-size: 14.5px; font-weight: 800; color: #0d3470; margin-top: 4px;">
-                                        <?php echo htmlspecialchars($segData['from_info']['city']); ?> [<?php echo htmlspecialchars($segData['from_code']); ?>]
-                                    </div>
-                                    <div style="font-size: 12px; color: #64748b; font-weight: 500; margin-top: 1px;"><?php echo htmlspecialchars($segData['from_info']['name']); ?></div>
-                                    <span style="display: inline-block; font-size: 11px; font-weight: 700; color: #334155; margin-top: 4px;"><?php echo htmlspecialchars($segData['from_info']['terminal']); ?></span>
-                                </div>
-
-                                <div class="connecting-schedule-middle">
-                                    <span style="font-size: 13px; color: #0f172a; font-weight: 800; display: block; margin-bottom: 6px;"><?php echo htmlspecialchars($segData['leg1_duration']); ?></span>
-                                    <div style="position: relative; display: flex; align-items: center; justify-content: center;">
-                                        <div style="width: 100%; border-top: 2px dashed #38bdf8;"></div>
-                                        <i class="fa-solid fa-plane" style="position: absolute; color: #0284c7; font-size: 15px; background: #f8fafc; padding: 0 6px;"></i>
-                                    </div>
-                                </div>
-
-                                <div class="connecting-schedule-col arr-col">
-                                    <span style="font-size: 26px; font-weight: 900; color: #0f172a; display: block; line-height: 1.1;"><?php echo htmlspecialchars($segData['leg1_arr']); ?></span>
-                                    <span style="font-size: 13px; color: #475569; font-weight: 600; display: block; margin-top: 3px;"><?php echo date('D, d M y', strtotime($depDate)); ?></span>
-                                    <div style="font-size: 14.5px; font-weight: 800; color: #0d3470; margin-top: 4px;">
-                                        <?php echo htmlspecialchars($segData['via_info']['city']); ?> [<?php echo htmlspecialchars($segData['via_code']); ?>]
-                                    </div>
-                                    <div style="font-size: 12px; color: #64748b; font-weight: 500; margin-top: 1px;"><?php echo htmlspecialchars($segData['via_info']['name']); ?></div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Layover / Connecting Plane Banner (Screenshot 2 Exact Match) -->
-                        <div class="connecting-layover-banner" style="background: linear-gradient(90deg, #e0f2fe 0%, #bae6fd 50%, #e0f2fe 100%); border: 1px solid #7dd3fc; color: #0369a1; padding: 11px 18px; border-radius: 8px; font-size: 13px; font-weight: 700; text-align: center; margin: 18px 0; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 2px 8px rgba(2, 132, 199, 0.08);">
-                            <i class="fa-solid fa-circle-info" style="font-size: 14px; color: #0284c7;"></i>
-                            <span>Change planes at <strong><?php echo htmlspecialchars($segData['via_info']['city']); ?> | <?php echo htmlspecialchars($segData['via_info']['city']); ?> | IN | India (<?php echo htmlspecialchars($segData['via_code']); ?>)</strong>, Connecting Time: <strong><?php echo htmlspecialchars($segData['layover_duration']); ?></strong></span>
-                        </div>
-
-                        <!-- Segment 2 (Layover -> Destination) -->
-                        <div>
-                            <div class="seg-header-row" style="display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 16px;">
-                                <div style="display: flex; align-items: center; gap: 12px;">
-                                    <img src="<?php echo htmlspecialchars($airlineLogo); ?>" alt="logo" style="height: 38px; width: 38px; object-fit: contain; border-radius: 6px; padding: 2px; background: #f8fafc; border: 1px solid #e2e8f0;" onerror="this.src='https://ui-avatars.com/api/?name=<?php echo urlencode($airlineName); ?>&background=0d3470&color=fff';">
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <strong style="font-size: 16px; font-weight: 800; color: #0f172a;"><?php echo htmlspecialchars($airlineName); ?></strong>
-                                        <span style="color: #94a3b8; font-weight: 400;">|</span>
-                                        <span style="font-size: 14px; font-weight: 700; color: #475569;"><?php echo htmlspecialchars($segData['leg2_fn']); ?></span>
-                                    </div>
-                                </div>
-                                <div class="seg-specs-box">
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Aircraft</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($aircraftDisplay); ?></strong>
-                                    </div>
-                                    <div class="seg-specs-divider"></div>
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Travel Class</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($travelClassDisplay); ?></strong>
-                                    </div>
-                                    <div class="seg-specs-divider"></div>
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Check-In Baggage</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($checkinDisplay); ?></strong>
-                                    </div>
-                                    <div class="seg-specs-divider"></div>
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Cabin Baggage</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($cabinDisplay); ?></strong>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="connecting-flight-schedule-grid">
-                                <div class="connecting-schedule-col dep-col">
-                                    <span style="font-size: 26px; font-weight: 900; color: #0f172a; display: block; line-height: 1.1;"><?php echo htmlspecialchars($segData['leg2_dep']); ?></span>
-                                    <span style="font-size: 13px; color: #475569; font-weight: 600; display: block; margin-top: 3px;"><?php echo date('D, d M y', strtotime($depDate)); ?></span>
-                                    <div style="font-size: 14.5px; font-weight: 800; color: #0d3470; margin-top: 4px;">
-                                        <?php echo htmlspecialchars($segData['via_info']['city']); ?> [<?php echo htmlspecialchars($segData['via_code']); ?>]
-                                    </div>
-                                    <div style="font-size: 12px; color: #64748b; font-weight: 500; margin-top: 1px;"><?php echo htmlspecialchars($segData['via_info']['name']); ?></div>
-                                </div>
-
-                                <div class="connecting-schedule-middle">
-                                    <span style="font-size: 13px; color: #0f172a; font-weight: 800; display: block; margin-bottom: 6px;"><?php echo htmlspecialchars($segData['leg2_duration']); ?></span>
-                                    <div style="position: relative; display: flex; align-items: center; justify-content: center;">
-                                        <div style="width: 100%; border-top: 2px dashed #38bdf8;"></div>
-                                        <i class="fa-solid fa-plane" style="position: absolute; color: #0284c7; font-size: 15px; background: #f8fafc; padding: 0 6px;"></i>
-                                    </div>
-                                </div>
-
-                                <div class="connecting-schedule-col arr-col">
-                                    <span style="font-size: 26px; font-weight: 900; color: #0f172a; display: block; line-height: 1.1;"><?php echo htmlspecialchars($segData['leg2_arr']); ?></span>
-                                    <span style="font-size: 13px; color: #475569; font-weight: 600; display: block; margin-top: 3px;"><?php echo date('D, d M y', strtotime($arrDate)); ?></span>
-                                    <div style="font-size: 14.5px; font-weight: 800; color: #0d3470; margin-top: 4px;">
-                                        <?php echo htmlspecialchars($segData['to_info']['city']); ?> [<?php echo htmlspecialchars($segData['to_code']); ?>]
-                                    </div>
-                                    <div style="font-size: 12px; color: #64748b; font-weight: 500; margin-top: 1px;"><?php echo htmlspecialchars($segData['to_info']['name']); ?></div>
-                                    <span style="display: inline-block; font-size: 11px; font-weight: 700; color: #334155; margin-top: 4px;"><?php echo htmlspecialchars($segData['to_info']['terminal']); ?></span>
-                                </div>
-                            </div>
-                        </div>
+                        <?php
+                            $segResolved   = $onwResolved;
+                            $segTheme      = 'onward';
+                            $segLayout     = 'payment';
+                            $fallbackStops = $flightStops;
+                            $fallbackVia   = $flight['via'] ?? ($post_data['via'] ?? '');
+                            $fallbackAc    = $aircraftDisplay;
+                            $fallbackClass = $travelClassDisplay;
+                            $fallbackIn    = $checkinDisplay;
+                            $fallbackCab   = $cabinDisplay;
+                            include(APPPATH . 'views/partials/flight_segments_legs.php');
+                        ?>
 
                     <?php else: ?>
                         <!-- Direct Flight Single Leg Layout -->
@@ -1830,7 +1591,7 @@ $returnSeatAmt     = (float)($post_data['return_selected_seat_amount'] ?? 0);
                                 <div class="flight-time-big"><?php echo htmlspecialchars($depTime); ?></div>
                                 <div class="flight-date-sub"><?php echo date('D, d M y', strtotime($depDate)); ?></div>
                                 <div class="flight-city-title"><?php echo htmlspecialchars($fromCity); ?> [<?php echo htmlspecialchars($fromCode); ?>]</div>
-                                <div class="flight-terminal-text"><?php echo htmlspecialchars($fromAirport); ?> &bull; <?php echo htmlspecialchars($fromTerminal); ?></div>
+                                <div class="flight-terminal-text"><?php echo htmlspecialchars($fromAirport); ?><?php echo !empty($fromTerminal) ? ' &bull; ' . htmlspecialchars($fromTerminal) : ''; ?></div>
                             </div>
 
                             <div class="schedule-duration-col">
@@ -1847,7 +1608,7 @@ $returnSeatAmt     = (float)($post_data['return_selected_seat_amount'] ?? 0);
                                 <div class="flight-time-big"><?php echo htmlspecialchars($arrTime); ?></div>
                                 <div class="flight-date-sub"><?php echo date('D, d M y', strtotime($arrDate)); ?></div>
                                 <div class="flight-city-title"><?php echo htmlspecialchars($toCity); ?> [<?php echo htmlspecialchars($toCode); ?>]</div>
-                                <div class="flight-terminal-text"><?php echo htmlspecialchars($toAirport); ?> &bull; <?php echo htmlspecialchars($toTerminal); ?></div>
+                                <div class="flight-terminal-text"><?php echo htmlspecialchars($toAirport); ?><?php echo !empty($toTerminal) ? ' &bull; ' . htmlspecialchars($toTerminal) : ''; ?></div>
                             </div>
                         </div>
                     <?php endif; ?>
@@ -2096,7 +1857,7 @@ $returnSeatAmt     = (float)($post_data['return_selected_seat_amount'] ?? 0);
                                                 <?php elseif (!empty($paxBaggageDesc)): ?>
                                                     <i class="fa-solid fa-check"></i> <?php echo htmlspecialchars($paxBaggageDesc); ?> (₹ <?php echo number_format($paxBaggageAmt); ?>)
                                                 <?php else: ?>
-                                                    Standard 15 Kg Included
+                                                    <?php echo htmlspecialchars($includedBagTextOnward); ?>
                                                 <?php endif; ?>
                                             </span>
                                         </div>
@@ -2108,7 +1869,7 @@ $returnSeatAmt     = (float)($post_data['return_selected_seat_amount'] ?? 0);
                                                 <?php elseif (!empty($paxLeg2BaggageDesc)): ?>
                                                     <i class="fa-solid fa-check"></i> <?php echo htmlspecialchars($paxLeg2BaggageDesc); ?> (₹ <?php echo number_format($paxLeg2BaggageAmt); ?>)
                                                 <?php else: ?>
-                                                    Standard 15 Kg Included
+                                                    <?php echo htmlspecialchars($includedBagTextOnward); ?>
                                                 <?php endif; ?>
                                             </span>
                                         </div>
@@ -2121,7 +1882,7 @@ $returnSeatAmt     = (float)($post_data['return_selected_seat_amount'] ?? 0);
                                                 <?php elseif (!empty($paxBaggageDesc)): ?>
                                                     <i class="fa-solid fa-check"></i> <?php echo htmlspecialchars($paxBaggageDesc); ?> (₹ <?php echo number_format($paxBaggageAmt); ?>)
                                                 <?php else: ?>
-                                                    Standard 15 Kg Included
+                                                    <?php echo htmlspecialchars($includedBagTextOnward); ?>
                                                 <?php endif; ?>
                                             </span>
                                         </div>
@@ -2135,7 +1896,7 @@ $returnSeatAmt     = (float)($post_data['return_selected_seat_amount'] ?? 0);
                                                 <?php elseif (!empty($paxRetBaggageDesc)): ?>
                                                     <i class="fa-solid fa-check"></i> <?php echo htmlspecialchars($paxRetBaggageDesc); ?> (₹ <?php echo number_format($paxRetBaggageAmt); ?>)
                                                 <?php else: ?>
-                                                    Standard 15 Kg Included
+                                                    <?php echo htmlspecialchars($includedBagTextReturn); ?>
                                                 <?php endif; ?>
                                             </span>
                                         </div>
@@ -2324,143 +2085,18 @@ $returnSeatAmt     = (float)($post_data['return_selected_seat_amount'] ?? 0);
                     </div>
 
                     <?php if ($isReturnConnecting): ?>
-                        <!-- Return 1+ Stop Connecting Flight View (Screenshot 3 Match) -->
-                        <?php if (empty($retSegData)) { $retSegData = buildConnectingFlightSegments(array_merge($return_flight ?: array(), $post_data), $airportDb); } ?>
-
-                        
-                        <!-- Return Segment 1 (Origin -> Layover) -->
-                        <div style="padding-top: 6px;">
-                            <div class="seg-header-row" style="display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 16px;">
-                                <div style="display: flex; align-items: center; gap: 12px;">
-                                    <img src="<?php echo htmlspecialchars($retAirlineLogo); ?>" alt="logo" style="height: 38px; width: 38px; object-fit: contain; border-radius: 6px; padding: 2px; background: #f8fafc; border: 1px solid #e2e8f0;" onerror="this.src='https://ui-avatars.com/api/?name=<?php echo urlencode($retAirlineName); ?>&background=0d3470&color=fff';">
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <strong style="font-size: 16px; font-weight: 800; color: #0f172a;"><?php echo htmlspecialchars($retAirlineName); ?></strong>
-                                        <span style="color: #94a3b8; font-weight: 400;">|</span>
-                                        <span style="font-size: 14px; font-weight: 700; color: #475569;"><?php echo htmlspecialchars($retSegData['leg1_fn']); ?></span>
-                                    </div>
-                                </div>
-                                <div class="seg-specs-box">
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Aircraft</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($retAircraft); ?></strong>
-                                    </div>
-                                    <div class="seg-specs-divider"></div>
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Travel Class</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($retClass); ?></strong>
-                                    </div>
-                                    <div class="seg-specs-divider"></div>
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Check-In Baggage</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($retCheckin); ?></strong>
-                                    </div>
-                                    <div class="seg-specs-divider"></div>
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Cabin Baggage</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($retCabin); ?></strong>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="connecting-flight-schedule-grid">
-                                <div class="connecting-schedule-col dep-col">
-                                    <span style="font-size: 26px; font-weight: 900; color: #0f172a; display: block; line-height: 1.1;"><?php echo htmlspecialchars($retSegData['leg1_dep']); ?></span>
-                                    <span style="font-size: 13px; color: #475569; font-weight: 600; display: block; margin-top: 3px;"><?php echo date('D, d M y', strtotime($retDepDate)); ?></span>
-                                    <div style="font-size: 14.5px; font-weight: 800; color: #0d3470; margin-top: 4px;">
-                                        <?php echo htmlspecialchars($retSegData['from_info']['city']); ?> [<?php echo htmlspecialchars($retSegData['from_code']); ?>]
-                                    </div>
-                                    <div style="font-size: 12px; color: #64748b; font-weight: 500; margin-top: 1px;"><?php echo htmlspecialchars($retSegData['from_info']['name']); ?></div>
-                                    <span style="display: inline-block; font-size: 11px; font-weight: 700; color: #334155; margin-top: 4px;"><?php echo htmlspecialchars($retSegData['from_info']['terminal']); ?></span>
-                                </div>
-
-                                <div class="connecting-schedule-middle">
-                                    <span style="font-size: 13px; color: #0f172a; font-weight: 800; display: block; margin-bottom: 6px;"><?php echo htmlspecialchars($retSegData['leg1_duration']); ?></span>
-                                    <div style="position: relative; display: flex; align-items: center; justify-content: center;">
-                                        <div style="width: 100%; border-top: 2px dashed #10b981;"></div>
-                                        <i class="fa-solid fa-plane" style="position: absolute; color: #10b981; font-size: 15px; background: #f8fafc; padding: 0 6px;"></i>
-                                    </div>
-                                </div>
-
-                                <div class="connecting-schedule-col arr-col">
-                                    <span style="font-size: 26px; font-weight: 900; color: #0f172a; display: block; line-height: 1.1;"><?php echo htmlspecialchars($retSegData['leg1_arr']); ?></span>
-                                    <span style="font-size: 13px; color: #475569; font-weight: 600; display: block; margin-top: 3px;"><?php echo date('D, d M y', strtotime($retDepDate)); ?></span>
-                                    <div style="font-size: 14.5px; font-weight: 800; color: #0d3470; margin-top: 4px;">
-                                        <?php echo htmlspecialchars($retSegData['via_info']['city']); ?> [<?php echo htmlspecialchars($retSegData['via_code']); ?>]
-                                    </div>
-                                    <div style="font-size: 12px; color: #64748b; font-weight: 500; margin-top: 1px;"><?php echo htmlspecialchars($retSegData['via_info']['name']); ?></div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Return Layover / Connecting Plane Banner (Screenshot 3 Exact Match) -->
-                        <div class="connecting-layover-banner" style="background: linear-gradient(90deg, #ecfdf5 0%, #d1fae5 50%, #ecfdf5 100%); border: 1px solid #a7f3d0; color: #065f46; padding: 11px 18px; border-radius: 8px; font-size: 13px; font-weight: 700; text-align: center; margin: 18px 0; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 2px 8px rgba(16, 185, 129, 0.08);">
-                            <i class="fa-solid fa-circle-info" style="font-size: 14px; color: #10b981;"></i>
-                            <span>Change planes at <strong><?php echo htmlspecialchars($retSegData['via_info']['city']); ?> | <?php echo htmlspecialchars($retSegData['via_info']['city']); ?> | IN | India (<?php echo htmlspecialchars($retSegData['via_code']); ?>)</strong>, Connecting Time: <strong><?php echo htmlspecialchars($retSegData['layover_duration']); ?></strong></span>
-                        </div>
-
-                        <!-- Return Segment 2 (Layover -> Destination) -->
-                        <div>
-                            <div class="seg-header-row" style="display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 16px;">
-                                <div style="display: flex; align-items: center; gap: 12px;">
-                                    <img src="<?php echo htmlspecialchars($retAirlineLogo); ?>" alt="logo" style="height: 38px; width: 38px; object-fit: contain; border-radius: 6px; padding: 2px; background: #f8fafc; border: 1px solid #e2e8f0;" onerror="this.src='https://ui-avatars.com/api/?name=<?php echo urlencode($retAirlineName); ?>&background=0d3470&color=fff';">
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <strong style="font-size: 16px; font-weight: 800; color: #0f172a;"><?php echo htmlspecialchars($retAirlineName); ?></strong>
-                                        <span style="color: #94a3b8; font-weight: 400;">|</span>
-                                        <span style="font-size: 14px; font-weight: 700; color: #475569;"><?php echo htmlspecialchars($retSegData['leg2_fn']); ?></span>
-                                    </div>
-                                </div>
-                                <div class="seg-specs-box">
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Aircraft</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($retAircraft); ?></strong>
-                                    </div>
-                                    <div class="seg-specs-divider"></div>
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Travel Class</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($retClass); ?></strong>
-                                    </div>
-                                    <div class="seg-specs-divider"></div>
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Check-In Baggage</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($retCheckin); ?></strong>
-                                    </div>
-                                    <div class="seg-specs-divider"></div>
-                                    <div>
-                                        <span style="color: #64748b; font-size: 11px; display: block; font-weight: 600;">Cabin Baggage</span>
-                                        <strong style="color: #0f172a; font-size: 12.5px;"><?php echo htmlspecialchars($retCabin); ?></strong>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="connecting-flight-schedule-grid">
-                                <div class="connecting-schedule-col dep-col">
-                                    <span style="font-size: 26px; font-weight: 900; color: #0f172a; display: block; line-height: 1.1;"><?php echo htmlspecialchars($retSegData['leg2_dep']); ?></span>
-                                    <span style="font-size: 13px; color: #475569; font-weight: 600; display: block; margin-top: 3px;"><?php echo date('D, d M y', strtotime($retDepDate)); ?></span>
-                                    <div style="font-size: 14.5px; font-weight: 800; color: #0d3470; margin-top: 4px;">
-                                        <?php echo htmlspecialchars($retSegData['via_info']['city']); ?> [<?php echo htmlspecialchars($retSegData['via_code']); ?>]
-                                    </div>
-                                    <div style="font-size: 12px; color: #64748b; font-weight: 500; margin-top: 1px;"><?php echo htmlspecialchars($retSegData['via_info']['name']); ?></div>
-                                </div>
-
-                                <div class="connecting-schedule-middle">
-                                    <span style="font-size: 13px; color: #0f172a; font-weight: 800; display: block; margin-bottom: 6px;"><?php echo htmlspecialchars($retSegData['leg2_duration']); ?></span>
-                                    <div style="position: relative; display: flex; align-items: center; justify-content: center;">
-                                        <div style="width: 100%; border-top: 2px dashed #10b981;"></div>
-                                        <i class="fa-solid fa-plane" style="position: absolute; color: #10b981; font-size: 15px; background: #f8fafc; padding: 0 6px;"></i>
-                                    </div>
-                                </div>
-
-                                <div class="connecting-schedule-col arr-col">
-                                    <span style="font-size: 26px; font-weight: 900; color: #0f172a; display: block; line-height: 1.1;"><?php echo htmlspecialchars($retSegData['leg2_arr']); ?></span>
-                                    <span style="font-size: 13px; color: #475569; font-weight: 600; display: block; margin-top: 3px;"><?php echo date('D, d M y', strtotime($retArrDate)); ?></span>
-                                    <div style="font-size: 14.5px; font-weight: 800; color: #0d3470; margin-top: 4px;">
-                                        <?php echo htmlspecialchars($retSegData['to_info']['city']); ?> [<?php echo htmlspecialchars($retSegData['to_code']); ?>]
-                                    </div>
-                                    <div style="font-size: 12px; color: #64748b; font-weight: 500; margin-top: 1px;"><?php echo htmlspecialchars($retSegData['to_info']['name']); ?></div>
-                                    <span style="display: inline-block; font-size: 11px; font-weight: 700; color: #334155; margin-top: 4px;"><?php echo htmlspecialchars($retSegData['to_info']['terminal']); ?></span>
-                                </div>
-                            </div>
-                        </div>
+                        <?php
+                            $segResolved   = $retResolved;
+                            $segTheme      = 'return';
+                            $segLayout     = 'payment';
+                            $fallbackStops = $retStops;
+                            $fallbackVia   = $return_flight['via'] ?? ($post_data['return_via'] ?? '');
+                            $fallbackAc    = $retAircraft;
+                            $fallbackClass = $retClass;
+                            $fallbackIn    = $retCheckin;
+                            $fallbackCab   = $retCabin;
+                            include(APPPATH . 'views/partials/flight_segments_legs.php');
+                        ?>
 
                     <?php else: ?>
                         <!-- Direct Return Flight Single Leg Layout -->
@@ -2485,7 +2121,7 @@ $returnSeatAmt     = (float)($post_data['return_selected_seat_amount'] ?? 0);
                                 <div class="flight-time-big"><?php echo htmlspecialchars($retDepTime); ?></div>
                                 <div class="flight-date-sub"><?php echo date('D, d M y', strtotime($retDepDate)); ?></div>
                                 <div class="flight-city-title"><?php echo htmlspecialchars($retFromCity); ?> [<?php echo htmlspecialchars($retFromCode); ?>]</div>
-                                <div class="flight-terminal-text"><?php echo htmlspecialchars($retFromAirport); ?> &bull; <?php echo htmlspecialchars($retFromTerminal); ?></div>
+                                <div class="flight-terminal-text"><?php echo htmlspecialchars($retFromAirport); ?><?php echo !empty($retFromTerminal) ? ' &bull; ' . htmlspecialchars($retFromTerminal) : ''; ?></div>
                             </div>
 
                             <div class="schedule-duration-col">
@@ -2502,7 +2138,7 @@ $returnSeatAmt     = (float)($post_data['return_selected_seat_amount'] ?? 0);
                                 <div class="flight-time-big"><?php echo htmlspecialchars($retArrTime); ?></div>
                                 <div class="flight-date-sub"><?php echo date('D, d M y', strtotime($retArrDate)); ?></div>
                                 <div class="flight-city-title"><?php echo htmlspecialchars($retToCity); ?> [<?php echo htmlspecialchars($retToCode); ?>]</div>
-                                <div class="flight-terminal-text"><?php echo htmlspecialchars($retToAirport); ?> &bull; <?php echo htmlspecialchars($retToTerminal); ?></div>
+                                <div class="flight-terminal-text"><?php echo htmlspecialchars($retToAirport); ?><?php echo !empty($retToTerminal) ? ' &bull; ' . htmlspecialchars($retToTerminal) : ''; ?></div>
                             </div>
                         </div>
                     <?php endif; ?>

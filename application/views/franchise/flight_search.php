@@ -29,9 +29,10 @@ if (empty($groupedOnward) && !empty($onwardList)) {
         if (!empty($mac) && substr($fnClean, 0, strlen($mac)) === $mac) {
             $fnClean = substr($fnClean, strlen($mac));
         }
-        $depTime = substr(trim((string)($f['departure_time'] ?? '06:00')), 0, 5);
-        $arrTime = substr(trim((string)($f['arrival_time'] ?? '08:15')), 0, 5);
-        $durClean = strtolower(preg_replace('/[^a-z0-9]/', '', (string)($f['duration'] ?? '02h15m')));
+        $depTime = substr(trim((string)($f['departure_time'] ?? '')), 0, 5);
+        $arrTime = substr(trim((string)($f['arrival_time'] ?? '')), 0, 5);
+        if ($depTime === '' || $arrTime === '') continue;
+        $durClean = strtolower(preg_replace('/[^a-z0-9]/', '', (string)($f['duration'] ?? '')));
         $gKey = $mac . '_' . $fnClean . '_' . ($f['from_code'] ?? $origCode) . '_' . ($f['to_code'] ?? $destCode) . '_' . $depTime . '_' . $arrTime . '_' . $durClean;
         if (!isset($tempGrouped[$gKey])) {
             $tempGrouped[$gKey] = array(
@@ -45,14 +46,21 @@ if (empty($groupedOnward) && !empty($onwardList)) {
                 'to_code'            => $f['to_code'] ?? $destCode,
                 'departure_time'     => $depTime,
                 'arrival_time'       => $arrTime,
-                'duration'           => $f['duration'] ?? '02h 15m',
+                'duration'           => $f['duration'] ?? '',
                 'stops'              => (int)($f['stops'] ?? 0),
                 'stops_text'         => ((int)($f['stops'] ?? 0) > 0) ? ($f['stops'] . ' Stop') : 'Non stop',
                 'via'                => $f['via'] ?? '',
+                'aircraft'           => $f['aircraft'] ?? '',
+                'baggage'            => $f['baggage'] ?? '',
+                'segments'           => $f['segments'] ?? array(),
+                'connections'        => $f['connections'] ?? array(),
+                'arrival_date_raw'   => $f['arrival_date'] ?? '',
                 'departure_date'     => date('D, d M, y', strtotime($departDate)),
                 'arrival_date'       => date('D, d M, y', strtotime($departDate)),
-                'dep_terminal'       => !empty($f['departure_terminal']) ? ($origCode . ', ' . $f['departure_terminal']) : ($origCode . ', Terminal 2'),
-                'arr_terminal'       => !empty($f['arrival_terminal']) ? ($destCode . ', ' . $f['arrival_terminal']) : ($destCode . ', Terminal 3'),
+                'dep_terminal'       => !empty($f['departure_terminal']) ? ($origCode . ', ' . $f['departure_terminal']) : $origCode,
+                'arr_terminal'       => !empty($f['arrival_terminal']) ? ($destCode . ', ' . $f['arrival_terminal']) : $destCode,
+                'departure_terminal' => $f['departure_terminal'] ?? '',
+                'arrival_terminal'   => $f['arrival_terminal'] ?? '',
                 'fares'              => array(),
                 'min_price'          => PHP_FLOAT_MAX,
                 'min_net_fare'       => PHP_FLOAT_MAX,
@@ -81,9 +89,10 @@ if (empty($groupedReturn) && !empty($returnList)) {
         if (!empty($mac) && substr($fnClean, 0, strlen($mac)) === $mac) {
             $fnClean = substr($fnClean, strlen($mac));
         }
-        $depTime = substr(trim((string)($f['departure_time'] ?? '06:00')), 0, 5);
-        $arrTime = substr(trim((string)($f['arrival_time'] ?? '08:15')), 0, 5);
-        $durClean = strtolower(preg_replace('/[^a-z0-9]/', '', (string)($f['duration'] ?? '02h15m')));
+        $depTime = substr(trim((string)($f['departure_time'] ?? '')), 0, 5);
+        $arrTime = substr(trim((string)($f['arrival_time'] ?? '')), 0, 5);
+        if ($depTime === '' || $arrTime === '') continue;
+        $durClean = strtolower(preg_replace('/[^a-z0-9]/', '', (string)($f['duration'] ?? '')));
         $gKey = $mac . '_' . $fnClean . '_' . ($f['from_code'] ?? $destCode) . '_' . ($f['to_code'] ?? $origCode) . '_' . $depTime . '_' . $arrTime . '_' . $durClean;
         if (!isset($tempGroupedRet[$gKey])) {
             $tempGroupedRet[$gKey] = array(
@@ -97,14 +106,21 @@ if (empty($groupedReturn) && !empty($returnList)) {
                 'to_code'            => $f['to_code'] ?? $origCode,
                 'departure_time'     => $depTime,
                 'arrival_time'       => $arrTime,
-                'duration'           => $f['duration'] ?? '02h 15m',
+                'duration'           => $f['duration'] ?? '',
                 'stops'              => (int)($f['stops'] ?? 0),
                 'stops_text'         => ((int)($f['stops'] ?? 0) > 0) ? ($f['stops'] . ' Stop') : 'Non stop',
                 'via'                => $f['via'] ?? '',
+                'aircraft'           => $f['aircraft'] ?? '',
+                'baggage'            => $f['baggage'] ?? '',
+                'segments'           => $f['segments'] ?? array(),
+                'connections'        => $f['connections'] ?? array(),
+                'arrival_date_raw'   => $f['arrival_date'] ?? '',
                 'departure_date'     => date('D, d M, y', strtotime($returnDate)),
                 'arrival_date'       => date('D, d M, y', strtotime($returnDate)),
-                'dep_terminal'       => !empty($f['departure_terminal']) ? ($destCode . ', ' . $f['departure_terminal']) : ($destCode . ', Terminal 2'),
-                'arr_terminal'       => !empty($f['arrival_terminal']) ? ($origCode . ', ' . $f['arrival_terminal']) : ($origCode . ', Terminal 3'),
+                'dep_terminal'       => !empty($f['departure_terminal']) ? ($destCode . ', ' . $f['departure_terminal']) : $destCode,
+                'arr_terminal'       => !empty($f['arrival_terminal']) ? ($origCode . ', ' . $f['arrival_terminal']) : $origCode,
+                'departure_terminal' => $f['departure_terminal'] ?? '',
+                'arrival_terminal'   => $f['arrival_terminal'] ?? '',
                 'fares'              => array(),
                 'min_price'          => PHP_FLOAT_MAX,
                 'min_net_fare'       => PHP_FLOAT_MAX,
@@ -962,6 +978,13 @@ uasort($connectingAirportsList, function($a, $b) {
             <input type="hidden" name="duration" id="ipf_duration" value="">
             <input type="hidden" name="stops" id="ipf_stops" value="">
             <input type="hidden" name="via" id="ipf_via" value="">
+            <input type="hidden" name="baggage" id="ipf_baggage" value="">
+            <input type="hidden" name="aircraft" id="ipf_aircraft" value="">
+            <input type="hidden" name="departure_terminal" id="ipf_departure_terminal" value="">
+            <input type="hidden" name="arrival_terminal" id="ipf_arrival_terminal" value="">
+            <input type="hidden" name="arrival_date" id="ipf_arrival_date" value="">
+            <input type="hidden" name="segments" id="ipf_segments" value="">
+            <input type="hidden" name="connections" id="ipf_connections" value="">
             <input type="hidden" name="return_airline_name" id="ipf_return_airline_name" value="">
             <input type="hidden" name="return_airline_logo" id="ipf_return_airline_logo" value="">
             <input type="hidden" name="return_airline_code" id="ipf_return_airline_code" value="">
@@ -977,6 +1000,13 @@ uasort($connectingAirportsList, function($a, $b) {
             <input type="hidden" name="return_duration" id="ipf_return_duration" value="">
             <input type="hidden" name="return_stops" id="ipf_return_stops" value="">
             <input type="hidden" name="return_via" id="ipf_return_via" value="">
+            <input type="hidden" name="return_baggage" id="ipf_return_baggage" value="">
+            <input type="hidden" name="return_aircraft" id="ipf_return_aircraft" value="">
+            <input type="hidden" name="return_departure_terminal" id="ipf_return_departure_terminal" value="">
+            <input type="hidden" name="return_arrival_terminal" id="ipf_return_arrival_terminal" value="">
+            <input type="hidden" name="return_arrival_date" id="ipf_return_arrival_date" value="">
+            <input type="hidden" name="return_segments" id="ipf_return_segments" value="">
+            <input type="hidden" name="return_connections" id="ipf_return_connections" value="">
             <input type="hidden" name="onward_fare_type" value="Retail">
             <input type="hidden" name="return_fare_type" value="Retail">
             <input type="hidden" name="adults" value="<?php echo (int)($search_query['adults'] ?? 1); ?>">
@@ -1128,9 +1158,16 @@ uasort($connectingAirportsList, function($a, $b) {
             setVal('ipf_arrival_time', activeO.arrival_time);
             setVal('ipf_price', pairMeta.alloc_onward_gross);
             setVal('ipf_flight_index', pairMeta.onward_index || activeO.flight_index || '');
-            setVal('ipf_duration', activeO.duration || '02h 15m');
+            setVal('ipf_duration', activeO.duration || '');
             setVal('ipf_stops', activeO.stops || 0);
             setVal('ipf_via', activeO.via || '');
+            setVal('ipf_baggage', activeO.baggage || '');
+            setVal('ipf_aircraft', activeO.aircraft || '');
+            setVal('ipf_departure_terminal', activeO.departure_terminal || '');
+            setVal('ipf_arrival_terminal', activeO.arrival_terminal || '');
+            setVal('ipf_arrival_date', activeO.arrival_date || '');
+            setVal('ipf_segments', JSON.stringify(activeO.segments || []));
+            setVal('ipf_connections', JSON.stringify(activeO.connections || []));
             setVal('ipf_return_airline_name', activeR.airline_name);
             setVal('ipf_return_airline_logo', activeR.airline_logo);
             setVal('ipf_return_airline_code', activeR.airline_code || cardObj.return_airline_code || '');
@@ -1139,9 +1176,16 @@ uasort($connectingAirportsList, function($a, $b) {
             setVal('ipf_return_arrival_time', activeR.arrival_time);
             setVal('ipf_return_price', pairMeta.alloc_return_gross);
             setVal('ipf_return_flight_index', pairMeta.return_index || activeR.flight_index || '');
-            setVal('ipf_return_duration', activeR.duration || '02h 15m');
+            setVal('ipf_return_duration', activeR.duration || '');
             setVal('ipf_return_stops', activeR.stops || 0);
             setVal('ipf_return_via', activeR.via || '');
+            setVal('ipf_return_baggage', activeR.baggage || '');
+            setVal('ipf_return_aircraft', activeR.aircraft || '');
+            setVal('ipf_return_departure_terminal', activeR.departure_terminal || '');
+            setVal('ipf_return_arrival_terminal', activeR.arrival_terminal || '');
+            setVal('ipf_return_arrival_date', activeR.arrival_date || '');
+            setVal('ipf_return_segments', JSON.stringify(activeR.segments || []));
+            setVal('ipf_return_connections', JSON.stringify(activeR.connections || []));
             const refFlag = cardObj.refundable ? '1' : '0';
             setVal('ipf_refundable', refFlag);
             setVal('ipf_is_refundable', refFlag);
@@ -1210,9 +1254,9 @@ uasort($connectingAirportsList, function($a, $b) {
 
                 <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-top: none; border-radius: 0 0 10px 10px; padding: 12px; display: flex; flex-direction: column; gap: 12px;" id="onwardFlightGroup">
                     <?php foreach ($groupedOnward as $gIdx => $g): 
-                        $gDepTime  = $g['departure_time'] ?? '06:00';
-                        $gArrTime  = $g['arrival_time'] ?? '08:15';
-                        $gDuration = $g['duration'] ?? '02h 15m';
+                        $gDepTime  = $g['departure_time'] ?? '';
+                        $gArrTime  = $g['arrival_time'] ?? '';
+                        $gDuration = $g['duration'] ?? '';
                         $gStops    = (int)($g['stops'] ?? 0);
                         $gAlCode   = strtoupper($g['airline_code'] ?? '6E');
                         $gMinPrice = (float)($g['min_price'] ?? 0);
@@ -1230,7 +1274,7 @@ uasort($connectingAirportsList, function($a, $b) {
                         elseif ($arrHour >= 12 && $arrHour < 18) $arrSlot = 'afternoon';
                         elseif ($arrHour >= 18 && $arrHour < 23) $arrSlot = 'evening';
 
-                        $viaAirport = !empty($g['via']) ? strtoupper($g['via']) : ($gStops > 0 ? 'HYD' : '');
+                        $viaAirport = !empty($g['via']) ? strtoupper($g['via']) : '';
                         $faresList  = !empty($g['fares']) ? $g['fares'] : array();
                         if (empty($faresList)) continue;
                     ?>
@@ -1285,7 +1329,7 @@ uasort($connectingAirportsList, function($a, $b) {
                                 $fNet      = (float)($f['net_fare'] ?? ($f['base_fare'] ?? ($fGross * 0.92)));
                                 $fLabel    = $f['fare_label'] ?? ($f['fare_name'] ?? ($f['fare_type'] ?? 'SAVER'));
                                 $fCode     = $f['fare_code'] ?? ($f['fbc'] ?? ($f['FareBasisCode'] ?? ''));
-                                $fBaggage  = $f['baggage'] ?? '15 Kg';
+                                $fBaggage  = $f['baggage'] ?? ($g['baggage'] ?? '');
                                 $isRef     = !empty($f['refundable']);
                                 $isExtra   = ($fIdx >= 2); // Show top 2 fares by default, collapse remaining
                                 $rowFareId = 'o_' . $gIdx . '_' . $fIdx;
@@ -1325,6 +1369,12 @@ uasort($connectingAirportsList, function($a, $b) {
                                        data-fare-label="<?php echo htmlspecialchars($fLabel); ?>"
                                        data-fare-code="<?php echo htmlspecialchars($fCode); ?>"
                                        data-baggage="<?php echo htmlspecialchars($fBaggage); ?>"
+                                       data-aircraft="<?php echo htmlspecialchars($f['aircraft'] ?? ($g['aircraft'] ?? '')); ?>"
+                                       data-departure-terminal="<?php echo htmlspecialchars($f['departure_terminal'] ?? ($g['departure_terminal'] ?? '')); ?>"
+                                       data-arrival-terminal="<?php echo htmlspecialchars($f['arrival_terminal'] ?? ($g['arrival_terminal'] ?? '')); ?>"
+                                       data-arrival-date="<?php echo htmlspecialchars($f['arrival_date'] ?? ($g['arrival_date_raw'] ?? '')); ?>"
+                                       data-segments="<?php echo htmlspecialchars(json_encode($f['segments'] ?? ($g['segments'] ?? array())), ENT_QUOTES, 'UTF-8'); ?>"
+                                       data-connections="<?php echo htmlspecialchars(json_encode($f['connections'] ?? ($g['connections'] ?? array())), ENT_QUOTES, 'UTF-8'); ?>"
                                        data-refundable="<?php echo $isRef ? '1' : '0'; ?>"
                                        data-hold="<?php echo (!empty($f['hold']) && ($f['hold'] === true || $f['hold'] === '1' || $f['hold'] === 1 || $f['hold'] === 'true')) ? '1' : '0'; ?>"
                                        data-hold-info="<?php echo htmlspecialchars($f['hold_info'] ?? ''); ?>"
@@ -1407,9 +1457,9 @@ uasort($connectingAirportsList, function($a, $b) {
 
                 <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-top: none; border-radius: 0 0 10px 10px; padding: 12px; display: flex; flex-direction: column; gap: 12px;" id="returnFlightGroup">
                     <?php foreach ($groupedReturn as $rIdx => $rg): 
-                        $rgDepTime  = $rg['departure_time'] ?? '18:00';
-                        $rgArrTime  = $rg['arrival_time'] ?? '20:15';
-                        $rgDuration = $rg['duration'] ?? '02h 15m';
+                        $rgDepTime  = $rg['departure_time'] ?? '';
+                        $rgArrTime  = $rg['arrival_time'] ?? '';
+                        $rgDuration = $rg['duration'] ?? '';
                         $rgStops    = (int)($rg['stops'] ?? 0);
                         $rgAlCode   = strtoupper($rg['airline_code'] ?? '6E');
                         $rgMinPrice = (float)($rg['min_price'] ?? 0);
@@ -1427,7 +1477,7 @@ uasort($connectingAirportsList, function($a, $b) {
                         elseif ($rArrHour >= 12 && $rArrHour < 18) $rArrSlot = 'afternoon';
                         elseif ($rArrHour >= 18 && $rArrHour < 23) $rArrSlot = 'evening';
 
-                        $rViaAirport = !empty($rg['via']) ? strtoupper($rg['via']) : ($rgStops > 0 ? 'HYD' : '');
+                        $rViaAirport = !empty($rg['via']) ? strtoupper($rg['via']) : '';
                         $rFaresList  = !empty($rg['fares']) ? $rg['fares'] : array();
                         if (empty($rFaresList)) continue;
                     ?>
@@ -1482,7 +1532,7 @@ uasort($connectingAirportsList, function($a, $b) {
                                 $rfNet     = (float)($rf['net_fare'] ?? ($rf['base_fare'] ?? ($rfGross * 0.92)));
                                 $rfLabel   = $rf['fare_label'] ?? ($rf['fare_name'] ?? ($rf['fare_type'] ?? 'SAVER'));
                                 $rfCode    = $rf['fare_code'] ?? ($rf['fbc'] ?? ($rf['FareBasisCode'] ?? ''));
-                                $rfBaggage = $rf['baggage'] ?? '15 Kg';
+                                $rfBaggage = $rf['baggage'] ?? ($rg['baggage'] ?? '');
                                 $isRfRef   = !empty($rf['refundable']);
                                 $isRfExtra = ($rfIdx >= 2); // Show top 2 fares by default, collapse remaining
                                 $rowRfId   = 'r_' . $rIdx . '_' . $rfIdx;
@@ -1522,6 +1572,12 @@ uasort($connectingAirportsList, function($a, $b) {
                                        data-fare-label="<?php echo htmlspecialchars($rfLabel); ?>"
                                        data-fare-code="<?php echo htmlspecialchars($rfCode); ?>"
                                        data-baggage="<?php echo htmlspecialchars($rfBaggage); ?>"
+                                       data-aircraft="<?php echo htmlspecialchars($rf['aircraft'] ?? ($rg['aircraft'] ?? '')); ?>"
+                                       data-departure-terminal="<?php echo htmlspecialchars($rf['departure_terminal'] ?? ($rg['departure_terminal'] ?? '')); ?>"
+                                       data-arrival-terminal="<?php echo htmlspecialchars($rf['arrival_terminal'] ?? ($rg['arrival_terminal'] ?? '')); ?>"
+                                       data-arrival-date="<?php echo htmlspecialchars($rf['arrival_date'] ?? ($rg['arrival_date_raw'] ?? '')); ?>"
+                                       data-segments="<?php echo htmlspecialchars(json_encode($rf['segments'] ?? ($rg['segments'] ?? array())), ENT_QUOTES, 'UTF-8'); ?>"
+                                       data-connections="<?php echo htmlspecialchars(json_encode($rf['connections'] ?? ($rg['connections'] ?? array())), ENT_QUOTES, 'UTF-8'); ?>"
                                        data-refundable="<?php echo $isRfRef ? '1' : '0'; ?>"
                                        data-hold="<?php echo (!empty($rf['hold']) && ($rf['hold'] === true || $rf['hold'] === '1' || $rf['hold'] === 1 || $rf['hold'] === 'true')) ? '1' : '0'; ?>"
                                        data-hold-info="<?php echo htmlspecialchars($rf['hold_info'] ?? ''); ?>"
@@ -1634,6 +1690,15 @@ uasort($connectingAirportsList, function($a, $b) {
                         <input type="hidden" name="onward_fare_type" id="rt_onward_fare_type" value="">
                         <input type="hidden" name="fare_name" id="rt_onward_fare_label" value="">
                         <input type="hidden" name="baggage" id="rt_baggage" value="">
+                        <input type="hidden" name="duration" id="rt_duration" value="">
+                        <input type="hidden" name="stops" id="rt_stops" value="">
+                        <input type="hidden" name="via" id="rt_via" value="">
+                        <input type="hidden" name="aircraft" id="rt_aircraft" value="">
+                        <input type="hidden" name="departure_terminal" id="rt_departure_terminal" value="">
+                        <input type="hidden" name="arrival_terminal" id="rt_arrival_terminal" value="">
+                        <input type="hidden" name="arrival_date" id="rt_arrival_date" value="">
+                        <input type="hidden" name="segments" id="rt_segments" value="">
+                        <input type="hidden" name="connections" id="rt_connections" value="">
                         <input type="hidden" name="origin" value="<?php echo htmlspecialchars($origCode); ?>">
                         <input type="hidden" name="destination" value="<?php echo htmlspecialchars($destCode); ?>">
                         <input type="hidden" name="from_code" value="<?php echo htmlspecialchars($origCode); ?>">
@@ -1653,6 +1718,15 @@ uasort($connectingAirportsList, function($a, $b) {
                         <input type="hidden" name="return_fare_type" id="rt_return_fare_type" value="">
                         <input type="hidden" name="return_fare_name" id="rt_return_fare_label" value="">
                         <input type="hidden" name="return_baggage" id="rt_return_baggage" value="">
+                        <input type="hidden" name="return_duration" id="rt_return_duration" value="">
+                        <input type="hidden" name="return_stops" id="rt_return_stops" value="">
+                        <input type="hidden" name="return_via" id="rt_return_via" value="">
+                        <input type="hidden" name="return_aircraft" id="rt_return_aircraft" value="">
+                        <input type="hidden" name="return_departure_terminal" id="rt_return_departure_terminal" value="">
+                        <input type="hidden" name="return_arrival_terminal" id="rt_return_arrival_terminal" value="">
+                        <input type="hidden" name="return_arrival_date" id="rt_return_arrival_date" value="">
+                        <input type="hidden" name="return_segments" id="rt_return_segments" value="">
+                        <input type="hidden" name="return_connections" id="rt_return_connections" value="">
                         <input type="hidden" name="return_from_code" value="<?php echo htmlspecialchars($destCode); ?>">
                         <input type="hidden" name="return_to_code" value="<?php echo htmlspecialchars($origCode); ?>">
                         <input type="hidden" name="return_departure_time" id="rt_ret_dep_time" value="">
@@ -1694,9 +1768,9 @@ uasort($connectingAirportsList, function($a, $b) {
                 $gMinNet   = (float)($g['min_net_fare'] ?? ($gMinPrice * 0.92));
                 $gStops    = (int)($g['stops'] ?? 0);
                 $gAlCode   = strtoupper($g['airline_code'] ?? '6E');
-                $gDepTime  = $g['departure_time'] ?? '06:00';
-                $gArrTime  = $g['arrival_time'] ?? '08:15';
-                $gDuration = $g['duration'] ?? '2h 15m';
+                $gDepTime  = $g['departure_time'] ?? '';
+                $gArrTime  = $g['arrival_time'] ?? '';
+                $gDuration = $g['duration'] ?? '';
 
                 $depHour = (int)substr($gDepTime, 0, 2);
                 $depSlot = 'night';
@@ -1710,7 +1784,7 @@ uasort($connectingAirportsList, function($a, $b) {
                 elseif ($arrHour >= 12 && $arrHour < 18) $arrSlot = 'afternoon';
                 elseif ($arrHour >= 18 && $arrHour < 23) $arrSlot = 'evening';
 
-                $viaAirport = !empty($g['via']) ? strtoupper($g['via']) : ($gStops > 0 ? 'HYD' : '');
+                $viaAirport = !empty($g['via']) ? strtoupper($g['via']) : '';
             ?>
             <div class="f-flight-item" 
                  id="flight_group_<?php echo $gIdx; ?>"
@@ -1789,7 +1863,7 @@ uasort($connectingAirportsList, function($a, $b) {
                         $fTax      = max(0, $fGross - $fNet);
                         $fLabel    = $f['fare_label'] ?? 'ECO VALUE';
                         $fCode     = $f['fare_code'] ?? ($f['fbc'] ?? 'SU1YXRII');
-                        $fBaggage  = $f['baggage'] ?? '15 Kg';
+                        $fBaggage  = $f['baggage'] ?? ($g['baggage'] ?? '');
                         $isExtra   = ($fIdx >= 1); // Extra fare collapsed by default
                         $fareRowId = 'fare_' . $gIdx . '_' . $fIdx;
                     ?>
@@ -1880,6 +1954,13 @@ uasort($connectingAirportsList, function($a, $b) {
                                 <input type="hidden" name="fare_type" value="<?php echo htmlspecialchars($f['fare_type'] ?? ($f['FareType'] ?? '')); ?>">
                                 <input type="hidden" name="fare_name" value="<?php echo htmlspecialchars($fLabel); ?>">
                                 <input type="hidden" name="baggage" value="<?php echo htmlspecialchars($fBaggage); ?>">
+                                <input type="hidden" name="via" value="<?php echo htmlspecialchars($viaAirport); ?>">
+                                <input type="hidden" name="aircraft" value="<?php echo htmlspecialchars($f['aircraft'] ?? ($g['aircraft'] ?? '')); ?>">
+                                <input type="hidden" name="departure_terminal" value="<?php echo htmlspecialchars($f['departure_terminal'] ?? ($g['departure_terminal'] ?? '')); ?>">
+                                <input type="hidden" name="arrival_terminal" value="<?php echo htmlspecialchars($f['arrival_terminal'] ?? ($g['arrival_terminal'] ?? '')); ?>">
+                                <input type="hidden" name="arrival_date" value="<?php echo htmlspecialchars($f['arrival_date'] ?? ($g['arrival_date_raw'] ?? '')); ?>">
+                                <input type="hidden" name="segments" value="<?php echo htmlspecialchars(json_encode($f['segments'] ?? ($g['segments'] ?? array())), ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="hidden" name="connections" value="<?php echo htmlspecialchars(json_encode($f['connections'] ?? ($g['connections'] ?? array())), ENT_QUOTES, 'UTF-8'); ?>">
 
                                 <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px;">
                                     <button type="submit" class="f-book-btn" style="background: #8ac33e; color: #ffffff; padding: 7px 16px; font-weight: 800; font-size: 13px; border-radius: 6px; border: none; cursor: pointer;">
@@ -3071,7 +3152,16 @@ function updateRoundTripSelection() {
     setVal('rt_onward_fare_label', oLabel);
     setVal('rt_fare_type', oLabel);
     setVal('rt_onward_fare_type', oLabel);
-    setVal('rt_baggage', onwardRadio.dataset.baggage || '15 Kg');
+    setVal('rt_baggage', onwardRadio.dataset.baggage || '');
+    setVal('rt_duration', onwardRadio.dataset.duration || '');
+    setVal('rt_stops', onwardRadio.dataset.stops || '0');
+    setVal('rt_via', onwardRadio.dataset.via || '');
+    setVal('rt_aircraft', onwardRadio.dataset.aircraft || '');
+    setVal('rt_departure_terminal', onwardRadio.dataset.departureTerminal || '');
+    setVal('rt_arrival_terminal', onwardRadio.dataset.arrivalTerminal || '');
+    setVal('rt_arrival_date', onwardRadio.dataset.arrivalDate || '');
+    setVal('rt_segments', onwardRadio.dataset.segments || '[]');
+    setVal('rt_connections', onwardRadio.dataset.connections || '[]');
 
     // Return form fields
     setVal('rt_ret_flight_id', returnRadio.dataset.id || 'FL_RET_101');
@@ -3088,7 +3178,16 @@ function updateRoundTripSelection() {
     setVal('rt_return_hold_info', returnRadio.dataset.holdInfo || '');
     setVal('rt_return_fare_label', rLabel);
     setVal('rt_return_fare_type', rLabel);
-    setVal('rt_return_baggage', returnRadio.dataset.baggage || '15 Kg');
+    setVal('rt_return_baggage', returnRadio.dataset.baggage || '');
+    setVal('rt_return_duration', returnRadio.dataset.duration || '');
+    setVal('rt_return_stops', returnRadio.dataset.stops || '0');
+    setVal('rt_return_via', returnRadio.dataset.via || '');
+    setVal('rt_return_aircraft', returnRadio.dataset.aircraft || '');
+    setVal('rt_return_departure_terminal', returnRadio.dataset.departureTerminal || '');
+    setVal('rt_return_arrival_terminal', returnRadio.dataset.arrivalTerminal || '');
+    setVal('rt_return_arrival_date', returnRadio.dataset.arrivalDate || '');
+    setVal('rt_return_segments', returnRadio.dataset.segments || '[]');
+    setVal('rt_return_connections', returnRadio.dataset.connections || '[]');
 
     setVal('rt_markup_amount', currentMarkupAmount);
     setVal('rt_markup_type', currentMarkupType);

@@ -3759,7 +3759,12 @@
                     $itemBase = round($itemPrice * 0.745);
                 }
                 $itemTax = (float)($item['taxes'] ?? max(0, $itemPrice - $itemBase));
-                $itemVia = !empty($item['via']) ? $item['via'] : (!empty($item['Via']) ? $item['Via'] : ($itemStops > 0 ? 'HYD' : ''));
+                $itemVia = !empty($item['via']) ? $item['via'] : (!empty($item['Via']) ? $item['Via'] : '');
+                $itemDep = trim((string)($item['departure_time'] ?? ''));
+                $itemArr = trim((string)($item['arrival_time'] ?? ''));
+                if ($itemDep === '' || $itemArr === '') {
+                    continue;
+                }
 
                 $onwardFlights[] = array(
                     'ResultID' => (!empty($item['tui']) && strpos($item['tui'], 'FL_') !== 0) ? $item['tui'] : (!empty($activeSearchTui) ? $activeSearchTui : ($item['ResultID'] ?? ('FL_' . ($idx + 100)))),
@@ -3769,22 +3774,26 @@
                     'FlightNumber' => $item['flight_number'] ?? ($code . '-' . (2000 + $idx)),
                     'FromCode' => $item['from_code'] ?? $search_query['from_code'],
                     'ToCode' => $item['to_code'] ?? $search_query['to_code'],
-                    'DepartureTime' => $item['departure_time'] ?? '06:00',
-                    'ArrivalTime' => $item['arrival_time'] ?? '08:15',
-                    'Duration' => $item['duration'] ?? '2h 15m',
+                    'DepartureTime' => $itemDep,
+                    'ArrivalTime' => $itemArr,
+                    'Duration' => $item['duration'] ?? '',
                     'Stops' => $itemStops,
                     'via' => $itemVia,
                     'Via' => $itemVia,
                     'Price' => $itemPrice,
                     'base_fare' => $itemBase,
                     'taxes' => $itemTax,
-                    'Baggage' => $item['checkin_baggage'] ?? $item['baggage'] ?? '15 Kgs',
+                    'Baggage' => $item['checkin_baggage'] ?? ($item['baggage'] ?? ''),
                     'Refundable' => $isFlightRefundable($item),
                     'SeatsLeft' => $item['seats_left'] ?? rand(1, 9),
                     'FlightIndex' => $item['flight_index'] ?? $item['Index'] ?? ($code . '|' . ($idx + 1)),
-                    'Aircraft' => !empty($item['AirCraft']) ? $item['AirCraft'] : (!empty($item['aircraft']) ? $item['aircraft'] : ($code === 'SG' ? 'BOEING' : 'AIRBUS A320')),
+                    'Aircraft' => !empty($item['AirCraft']) ? $item['AirCraft'] : (!empty($item['aircraft']) ? $item['aircraft'] : ''),
                     'cabin_class' => $item['cabin_class'] ?? ($search_query['cabin_class'] ?? 'Economy'),
                     'DepartureDate' => !empty($item['departure_date']) ? $item['departure_date'] : $search_query['date'],
+                    'ArrivalDate' => !empty($item['arrival_date']) ? $item['arrival_date'] : (!empty($item['departure_date']) ? $item['departure_date'] : $search_query['date']),
+                    'DepartureTerminal' => $item['departure_terminal'] ?? ($item['DepartureTerminal'] ?? ''),
+                    'ArrivalTerminal' => $item['arrival_terminal'] ?? ($item['ArrivalTerminal'] ?? ''),
+                    'connections' => !empty($item['connections']) ? $item['connections'] : (!empty($item['Connections']) ? $item['Connections'] : array()),
                     'segments' => !empty($item['segments']) ? $item['segments'] : (!empty($item['Segments']) ? $item['Segments'] : array()),
                     'is_multicity' => !empty($is_multicity)
                 );
@@ -3825,7 +3834,12 @@
                     $itemBase = round($itemPrice * 0.745);
                 }
                 $itemTax = (float)($item['TotalTransactionFee'] ?? ($item['taxes'] ?? max(0, $itemPrice - $itemBase)));
-                $itemVia = !empty($item['via']) ? $item['via'] : (!empty($item['Via']) ? $item['Via'] : ($itemStops > 0 ? 'HYD' : ''));
+                $itemVia = !empty($item['via']) ? $item['via'] : (!empty($item['Via']) ? $item['Via'] : '');
+                $rawDepTime = !empty($item['DepartureTime']) ? date('H:i', strtotime($item['DepartureTime'])) : trim((string)($item['departure_time'] ?? ''));
+                $rawArrTime = !empty($item['ArrivalTime']) ? date('H:i', strtotime($item['ArrivalTime'])) : trim((string)($item['arrival_time'] ?? ''));
+                if ($rawDepTime === '' || $rawArrTime === '') {
+                    continue;
+                }
 
                 $resolvedMeta = $resolveUiAirlineMeta($code, $item['AirlineName'] ?? ($item['airline_name'] ?? ''), $item['AirlineLogo'] ?? ($item['airline_logo'] ?? ''));
                 $defaultLogo = $resolvedMeta['logo'];
@@ -3839,22 +3853,26 @@
                     'FlightNumber' => $item['FlightNumber'] ?? ($item['flight_number'] ?? (!empty($item['FlightNo']) ? ($code . '-' . trim($item['FlightNo'])) : ($code . '-' . (2000 + $idx)))),
                     'FromCode' => $item['FromCode'] ?? ($item['from_code'] ?? ($item['From'] ?? $search_query['from_code'])),
                     'ToCode' => $item['ToCode'] ?? ($item['to_code'] ?? ($item['To'] ?? $search_query['to_code'])),
-                    'DepartureTime' => !empty($item['DepartureTime']) ? date('H:i', strtotime($item['DepartureTime'])) : ($item['departure_time'] ?? '06:00'),
-                    'ArrivalTime' => !empty($item['ArrivalTime']) ? date('H:i', strtotime($item['ArrivalTime'])) : ($item['arrival_time'] ?? '08:15'),
-                    'Duration' => $item['Duration'] ?? ($item['duration'] ?? '2h 15m'),
+                    'DepartureTime' => $rawDepTime,
+                    'ArrivalTime' => $rawArrTime,
+                    'Duration' => $item['Duration'] ?? ($item['duration'] ?? ''),
                     'Stops' => $itemStops,
                     'via' => $itemVia,
                     'Via' => $itemVia,
                     'Price' => $itemPrice,
                     'base_fare' => $itemBase,
                     'taxes' => $itemTax,
-                    'Baggage' => $item['Baggage'] ?? ($item['baggage'] ?? '15 Kgs'),
+                    'Baggage' => $item['Baggage'] ?? ($item['baggage'] ?? ''),
                     'Refundable' => $isFlightRefundable($item),
                     'SeatsLeft' => $item['SeatsLeft'] ?? ($item['Seats'] ?? rand(1, 9)),
                     'FlightIndex' => $item['Index'] ?? ($item['flight_index'] ?? ($code . '|' . ($idx + 1))),
-                    'Aircraft' => !empty($item['AirCraft']) ? $item['AirCraft'] : (!empty($item['aircraft']) ? $item['aircraft'] : ($code === 'SG' ? 'BOEING' : 'AIRBUS A320')),
+                    'Aircraft' => !empty($item['AirCraft']) ? $item['AirCraft'] : (!empty($item['aircraft']) ? $item['aircraft'] : ''),
                     'cabin_class' => $item['Cabin'] ?? ($item['cabin_class'] ?? ($search_query['cabin_class'] ?? 'Economy')),
                     'DepartureDate' => !empty($item['DepartureTime']) ? date('Y-m-d', strtotime($item['DepartureTime'])) : ($item['departure_date'] ?? $search_query['date']),
+                    'ArrivalDate' => !empty($item['ArrivalTime']) ? date('Y-m-d', strtotime($item['ArrivalTime'])) : ($item['arrival_date'] ?? ($item['departure_date'] ?? $search_query['date'])),
+                    'DepartureTerminal' => $item['departure_terminal'] ?? ($item['DepartureTerminal'] ?? ''),
+                    'ArrivalTerminal' => $item['arrival_terminal'] ?? ($item['ArrivalTerminal'] ?? ''),
+                    'connections' => !empty($item['connections']) ? $item['connections'] : (!empty($item['Connections']) ? $item['Connections'] : array()),
                     'segments' => !empty($item['segments']) ? $item['segments'] : (!empty($item['Segments']) ? $item['Segments'] : array()),
                     'is_multicity' => !empty($is_multicity)
                 );
@@ -3862,59 +3880,7 @@
         }
     }
 
-    if (empty($onwardFlights) && empty($is_multicity)) {
-        $mockAirlines = array(
-            // Non-Stop Flights (Matching Akbar Travels Screenshot 1 & 2)
-            array('code' => 'SG', 'name' => 'SpiceJet', 'flight_no' => 'SG - 164', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/SG.png', 'dep' => '23:25', 'arr' => '01:50', 'dur' => '2 Hr  25 Min', 'stops' => 0, 'price' => 6034, 'base_fare' => 4500, 'taxes' => 1534, 'via' => '', 'seats' => 1, 'aircraft' => 'BOEING', 'refundable' => false),
-            array('code' => 'SG', 'name' => 'SpiceJet', 'flight_no' => 'SG - 164', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/SG.png', 'dep' => '23:25', 'arr' => '01:50', 'dur' => '2 Hr  25 Min', 'stops' => 0, 'price' => 6392, 'base_fare' => 4800, 'taxes' => 1592, 'via' => '', 'seats' => 1, 'aircraft' => 'BOEING', 'refundable' => false),
-            array('code' => 'SG', 'name' => 'SpiceJet', 'flight_no' => 'SG - 164', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/SG.png', 'dep' => '23:25', 'arr' => '01:50', 'dur' => '2 Hr  25 Min', 'stops' => 0, 'price' => 6443, 'base_fare' => 4850, 'taxes' => 1593, 'via' => '', 'seats' => 9, 'aircraft' => 'BOEING', 'refundable' => false),
-            array('code' => '6E', 'name' => 'IndiGo', 'flight_no' => '6E - 6049', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png', 'dep' => '19:45', 'arr' => '21:55', 'dur' => '2 Hr 10 Min', 'stops' => 0, 'price' => 6502, 'base_fare' => 4900, 'taxes' => 1602, 'via' => '', 'seats' => 9, 'aircraft' => 'AIRBUS A320', 'refundable' => false),
-            array('code' => '6E', 'name' => 'IndiGo', 'flight_no' => '6E - 317', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png', 'dep' => '19:00', 'arr' => '21:15', 'dur' => '2 Hr 15 Min', 'stops' => 0, 'price' => 6502, 'base_fare' => 4900, 'taxes' => 1602, 'via' => '', 'seats' => 9, 'aircraft' => 'AIRBUS A320', 'refundable' => false),
-            array('code' => 'AI', 'name' => 'Air India', 'flight_no' => 'AI - 805', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/AI.png', 'dep' => '14:15', 'arr' => '16:30', 'dur' => '2 Hr 15 Min', 'stops' => 0, 'price' => 6536, 'base_fare' => 4950, 'taxes' => 1586, 'via' => '', 'seats' => 6, 'aircraft' => 'BOEING 787', 'refundable' => true),
-            array('code' => 'IX', 'name' => 'Air India Express', 'flight_no' => 'IX - 1102', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/IX.png', 'dep' => '11:30', 'arr' => '13:45', 'dur' => '2 Hr 15 Min', 'stops' => 0, 'price' => 6539, 'base_fare' => 4950, 'taxes' => 1589, 'via' => '', 'seats' => 17, 'aircraft' => 'BOEING 737', 'refundable' => false),
-            array('code' => 'QP', 'name' => 'Akasa Air', 'flight_no' => 'QP - 1311', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/QP.png', 'dep' => '18:20', 'arr' => '20:35', 'dur' => '2 Hr 15 Min', 'stops' => 0, 'price' => 7643, 'base_fare' => 5800, 'taxes' => 1843, 'via' => '', 'seats' => 6, 'aircraft' => 'BOEING 737 MAX', 'refundable' => false),
-            
-            // 1-Stop Connecting Flights (Matching Lowest 1-Stop Price ₹ 8,316)
-            array('code' => 'SG', 'name' => 'SpiceJet', 'flight_no' => 'SG - 304', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/SG.png', 'dep' => '08:30', 'arr' => '13:45', 'dur' => '5 Hr 15 Min', 'stops' => 1, 'price' => 8316, 'base_fare' => 6400, 'taxes' => 1916, 'via' => 'AMD', 'seats' => 5, 'aircraft' => 'BOEING', 'refundable' => false),
-            array('code' => '6E', 'name' => 'IndiGo', 'flight_no' => '6E - 5021', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png', 'dep' => '07:15', 'arr' => '12:45', 'dur' => '5 Hr 30 Min', 'stops' => 1, 'price' => 8650, 'base_fare' => 6700, 'taxes' => 1950, 'via' => 'BLR', 'seats' => 4, 'aircraft' => 'AIRBUS A320', 'refundable' => false),
-            array('code' => 'AI', 'name' => 'Air India', 'flight_no' => 'AI - 631', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/AI.png', 'dep' => '10:00', 'arr' => '15:30', 'dur' => '5 Hr 30 Min', 'stops' => 1, 'price' => 8920, 'base_fare' => 6900, 'taxes' => 2020, 'via' => 'HYD', 'seats' => 6, 'aircraft' => 'AIRBUS A320', 'refundable' => true),
-            array('code' => 'QP', 'name' => 'Akasa Air', 'flight_no' => 'QP - 1405', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/QP.png', 'dep' => '12:15', 'arr' => '18:00', 'dur' => '5 Hr 45 Min', 'stops' => 1, 'price' => 9100, 'base_fare' => 7050, 'taxes' => 2050, 'via' => 'GOX', 'seats' => 3, 'aircraft' => 'BOEING 737 MAX', 'refundable' => false),
-            array('code' => '6E', 'name' => 'IndiGo', 'flight_no' => '6E - 782', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png', 'dep' => '06:45', 'arr' => '12:30', 'dur' => '5 Hr 45 Min', 'stops' => 1, 'price' => 9450, 'base_fare' => 7300, 'taxes' => 2150, 'via' => 'BHO', 'seats' => 5, 'aircraft' => 'AIRBUS A320', 'refundable' => false),
-            array('code' => 'SG', 'name' => 'SpiceJet', 'flight_no' => 'SG - 812', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/SG.png', 'dep' => '13:00', 'arr' => '19:15', 'dur' => '6 Hr 15 Min', 'stops' => 1, 'price' => 9800, 'base_fare' => 7600, 'taxes' => 2200, 'via' => 'ATQ', 'seats' => 4, 'aircraft' => 'BOEING', 'refundable' => false),
-            array('code' => 'AI', 'name' => 'Air India', 'flight_no' => 'AI - 442', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/AI.png', 'dep' => '09:30', 'arr' => '16:15', 'dur' => '6 Hr 45 Min', 'stops' => 1, 'price' => 10250, 'base_fare' => 7950, 'taxes' => 2300, 'via' => 'BBI', 'seats' => 4, 'aircraft' => 'AIRBUS A320', 'refundable' => true),
-
-            // 1+ / 2-Stop Flights (Matching Lowest 1+ Price ₹ 18,603)
-            array('code' => '6E', 'name' => 'IndiGo', 'flight_no' => '6E - 901', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png', 'dep' => '06:00', 'arr' => '14:30', 'dur' => '8 Hr 30 Min', 'stops' => 2, 'price' => 18603, 'base_fare' => 14800, 'taxes' => 3803, 'via' => 'JAI', 'seats' => 2, 'aircraft' => 'AIRBUS A320', 'refundable' => false),
-            array('code' => 'AI', 'name' => 'Air India', 'flight_no' => 'AI - 204', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/AI.png', 'dep' => '07:30', 'arr' => '17:00', 'dur' => '9 Hr 30 Min', 'stops' => 2, 'price' => 19450, 'base_fare' => 15500, 'taxes' => 3950, 'via' => 'NAG', 'seats' => 3, 'aircraft' => 'AIRBUS A320', 'refundable' => true)
-        );
-        foreach ($mockAirlines as $mIdx => $m) {
-            $onwardFlights[] = array(
-                'ResultID' => !empty($activeSearchTui) ? $activeSearchTui : ('FL_' . ($mIdx + 100)),
-                'AirlineCode' => $m['code'],
-                'AirlineName' => $m['name'],
-                'AirlineLogo' => $m['logo'],
-                'FlightNumber' => $m['flight_no'],
-                'FromCode' => $search_query['from_code'],
-                'ToCode' => $search_query['to_code'],
-                'DepartureTime' => $m['dep'],
-                'ArrivalTime' => $m['arr'],
-                'Duration' => $m['dur'],
-                'Stops' => $m['stops'],
-                'via' => $m['via'],
-                'Via' => $m['via'],
-                'Price' => $m['price'],
-                'base_fare' => $m['base_fare'],
-                'taxes' => $m['taxes'],
-                'Baggage' => '15 Kgs',
-                'Refundable' => !empty($m['refundable']),
-                'SeatsLeft' => $m['seats'],
-                'FlightIndex' => $m['code'] . '|' . ($mIdx + 1),
-                'Aircraft' => $m['aircraft'],
-                'cabin_class' => $search_query['cabin_class'] ?? 'Economy',
-                'DepartureDate' => $search_query['date']
-            );
-        }
-    }
+    // Live Benzy API flights only — never synthesize mock onward flights when empty
 
     // Normalize Return Flights (for Round Trip)
     $inboundFlights = array();
@@ -3951,7 +3917,12 @@
                 $rBase = !empty($rItem['base_fare']) ? (float)$rItem['base_fare'] : (!empty($rItem['BaseFare']) ? (float)$rItem['BaseFare'] : round($rPrice * 0.788));
                 $rTax  = (isset($rItem['taxes']) && $rItem['taxes'] !== '') ? (float)$rItem['taxes'] : ((isset($rItem['Taxes']) && $rItem['Taxes'] !== '') ? (float)$rItem['Taxes'] : max(0, $rPrice - $rBase));
                 $rStops = isset($rItem['stops']) ? (int)$rItem['stops'] : (isset($rItem['Stops']) ? (int)$rItem['Stops'] : 0);
-                $rVia = $rItem['via'] ?? ($rItem['Via'] ?? ($rStops > 0 ? '1 Stop' : ''));
+                $rVia = $rItem['via'] ?? ($rItem['Via'] ?? '');
+                $rDep = !empty($rItem['departure_time']) ? trim((string)$rItem['departure_time']) : (!empty($rItem['DepartureTime']) ? date('H:i', strtotime($rItem['DepartureTime'])) : '');
+                $rArr = !empty($rItem['arrival_time']) ? trim((string)$rItem['arrival_time']) : (!empty($rItem['ArrivalTime']) ? date('H:i', strtotime($rItem['ArrivalTime'])) : '');
+                if ($rDep === '' || $rArr === '') {
+                    continue;
+                }
                 $inboundFlights[] = array(
                     'ResultID' => (!empty($rItem['tui']) && strpos($rItem['tui'], 'FL_') !== 0) ? $rItem['tui'] : (!empty($activeSearchTui) ? $activeSearchTui : ('FL_RET_' . ($rIdx + 100))),
                     'FlightIndex' => $rItem['FlightIndex'] ?? ($rItem['flight_index'] ?? (string)($rIdx + 1)),
@@ -3961,65 +3932,28 @@
                     'FlightNumber' => $rItem['flight_number'] ?? ($rCode . '-' . (3000 + $rIdx)),
                     'FromCode' => $search_query['to_code'],
                     'ToCode' => $search_query['from_code'],
-                    'DepartureTime' => $rItem['departure_time'] ?? '18:00',
-                    'ArrivalTime' => $rItem['arrival_time'] ?? '20:15',
+                    'DepartureTime' => $rDep,
+                    'ArrivalTime' => $rArr,
                     'DepartureDate' => $rItem['DepartureDate'] ?? ($rItem['departure_date'] ?? ($search_query['return_date'] ?? '')),
-                    'Duration' => $rItem['duration'] ?? '2h 15m',
+                    'ArrivalDate' => $rItem['ArrivalDate'] ?? ($rItem['arrival_date'] ?? ($rItem['departure_date'] ?? ($search_query['return_date'] ?? ''))),
+                    'DepartureTerminal' => $rItem['departure_terminal'] ?? ($rItem['DepartureTerminal'] ?? ''),
+                    'ArrivalTerminal' => $rItem['arrival_terminal'] ?? ($rItem['ArrivalTerminal'] ?? ''),
+                    'Duration' => $rItem['duration'] ?? '',
                     'Stops' => $rStops,
                     'via' => $rVia,
                     'Via' => $rVia,
                     'Price' => $rPrice,
                     'base_fare' => $rBase,
                     'taxes' => $rTax,
-                    'Baggage' => $rItem['checkin_baggage'] ?? $rItem['baggage'] ?? '15 Kgs',
+                    'Baggage' => $rItem['checkin_baggage'] ?? ($rItem['baggage'] ?? ''),
                     'CabinBaggage' => $rItem['cabin_baggage'] ?? '7 Kgs',
-                    'Aircraft' => $rItem['Aircraft'] ?? ($rItem['aircraft'] ?? 'Airbus A320'),
+                    'Aircraft' => $rItem['Aircraft'] ?? ($rItem['aircraft'] ?? ''),
                     'cabin_class' => $rItem['cabin_class'] ?? ($search_query['cabin_class'] ?? 'Economy'),
+                    'connections' => !empty($rItem['connections']) ? $rItem['connections'] : (!empty($rItem['Connections']) ? $rItem['Connections'] : array()),
                     'segments' => $rItem['segments'] ?? array(),
                     'FareClass' => $rItem['FareClass'] ?? ($rItem['fare_class'] ?? ''),
                     'FBC' => $rItem['FBC'] ?? ($rItem['fbc'] ?? ''),
                     'Refundable' => $isFlightRefundable($rItem),
-                    'SeatsLeft' => rand(3, 9)
-                );
-            }
-        }
-        if (empty($inboundFlights)) {
-            $mockRetAirlines = array(
-                array('code' => '6E', 'name' => 'IndiGo', 'flight_no' => '6E-2135', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png', 'dep' => '15:30', 'arr' => '17:45', 'dur' => '2h 15m', 'stops' => 0, 'price' => 5150, 'refundable' => false),
-                array('code' => 'SG', 'name' => 'SpiceJet', 'flight_no' => 'SG-163', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/SG.png', 'dep' => '17:45', 'arr' => '20:00', 'dur' => '2h 15m', 'stops' => 0, 'price' => 4999, 'refundable' => false),
-                array('code' => 'AI', 'name' => 'Air India', 'flight_no' => 'AI-806', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/AI.png', 'dep' => '19:15', 'arr' => '21:30', 'dur' => '2h 15m', 'stops' => 0, 'price' => 5450, 'refundable' => true),
-                array('code' => 'QP', 'name' => 'Akasa Air', 'flight_no' => 'QP-1312', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/QP.png', 'dep' => '21:30', 'arr' => '23:45', 'dur' => '2h 15m', 'stops' => 0, 'price' => 4850, 'refundable' => false),
-                array('code' => 'UK', 'name' => 'Vistara', 'flight_no' => 'UK-946', 'logo' => 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/UK.png', 'dep' => '22:45', 'arr' => '01:00', 'dur' => '2h 15m', 'stops' => 0, 'price' => 5800, 'refundable' => true)
-            );
-            foreach ($mockRetAirlines as $rIdx => $m) {
-                $mockBase = round($m['price'] * 0.788);
-                $inboundFlights[] = array(
-                    'ResultID' => !empty($activeSearchTui) ? $activeSearchTui : ('FL_RET_' . ($rIdx + 100)),
-                    'FlightIndex' => (string)($rIdx + 1),
-                    'AirlineCode' => $m['code'],
-                    'AirlineName' => $m['name'],
-                    'AirlineLogo' => $m['logo'],
-                    'FlightNumber' => $m['flight_no'],
-                    'FromCode' => $search_query['to_code'],
-                    'ToCode' => $search_query['from_code'],
-                    'DepartureTime' => $m['dep'],
-                    'ArrivalTime' => $m['arr'],
-                    'DepartureDate' => $search_query['return_date'] ?? '',
-                    'Duration' => $m['dur'],
-                    'Stops' => $m['stops'],
-                    'via' => '',
-                    'Via' => '',
-                    'Price' => $m['price'],
-                    'base_fare' => $mockBase,
-                    'taxes' => max(0, $m['price'] - $mockBase),
-                    'Baggage' => '15 Kgs',
-                    'CabinBaggage' => '7 Kgs',
-                    'Aircraft' => 'Airbus A320',
-                    'cabin_class' => $search_query['cabin_class'] ?? 'Economy',
-                    'segments' => array(),
-                    'FareClass' => '',
-                    'FBC' => '',
-                    'Refundable' => !empty($m['refundable']),
                     'SeatsLeft' => rand(3, 9)
                 );
             }
@@ -4540,9 +4474,8 @@
                         $dLabel = date('D, d M', $dTime);
                         $isCurr = ($offset === 0);
                         $isPast = ($dTime < $todayTimestamp);
-                        // Realistic fare difference for adjacent days
-                        $offsetPrices = array(-3 => $baseMin + 680, -2 => $baseMin + 350, -1 => $baseMin + 180, 0 => $baseMin, 1 => $baseMin + 290, 2 => $baseMin + 490, 3 => $baseMin + 750);
-                        $dPrice = $offsetPrices[$offset] ?? ($baseMin + abs($offset) * 200);
+                        // Show verified live fare only on the searched date (never synthetic +/- day estimates)
+                        $dPrice = ($isCurr && $baseMin > 0) ? $baseMin : 0;
                     ?>
                     <div class="date-pill <?php echo $isCurr ? 'active' : ''; ?> <?php echo $isPast ? 'disabled-date' : ''; ?>" 
                         data-date="<?php echo $dVal; ?>" 
@@ -4553,7 +4486,7 @@
                         title="Past date not available"
                         <?php endif; ?>>
                         <span><?php echo $dLabel; ?></span>
-                        <strong style="color: <?php echo $isCurr ? '#16a34a' : ($isPast ? '#94a3b8' : '#0f172a'); ?>;">₹ <?php echo number_format($dPrice); ?></strong>
+                        <strong style="color: <?php echo $isCurr ? '#16a34a' : ($isPast ? '#94a3b8' : '#64748b'); ?>; font-size: <?php echo $dPrice > 0 ? '13px' : '11px'; ?>;"><?php echo $dPrice > 0 ? ('₹ ' . number_format($dPrice)) : ($isPast ? '—' : 'Check Fare'); ?></strong>
                     </div>
                     <?php endfor; ?>
                 </div>
@@ -4643,7 +4576,7 @@
                         $owStops = (int)$f['Stops'];
                         $owPrice = (float)$f['Price'];
                         if ($owPrice <= 0) continue;
-                        $owVia = !empty($f['via']) ? strtoupper($f['via']) : (!empty($f['Via']) ? strtoupper($f['Via']) : ($owStops > 0 ? 'HYD' : ''));
+                        $owVia = !empty($f['via']) ? strtoupper($f['via']) : (!empty($f['Via']) ? strtoupper($f['Via']) : '');
                         $owRefundable = !empty($f['Refundable']) ? '1' : '0';
                         $airlineCode = strtoupper($f['AirlineCode'] ?? '6E');
 
@@ -4655,8 +4588,8 @@
                         $toCity = $airportCityMap[$search_query['to_code']]['city'] ?? $search_query['to_code'];
                         $fromAirportName = $airportCityMap[$search_query['from_code']]['name'] ?? ($search_query['from_code'] . ' Airport');
                         $toAirportName = $airportCityMap[$search_query['to_code']]['name'] ?? ($search_query['to_code'] . ' Airport');
-                        $depTerminal = $airportCityMap[$search_query['from_code']]['terminal'] ?? 'Terminal 1';
-                        $arrTerminal = $airportCityMap[$search_query['to_code']]['terminal'] ?? 'Terminal 1D';
+                        $depTerminal = !empty($f['DepartureTerminal']) ? $f['DepartureTerminal'] : '';
+                        $arrTerminal = !empty($f['ArrivalTerminal']) ? $f['ArrivalTerminal'] : '';
 
                         $viaCity = !empty($owVia) ? ($airportCityMap[$owVia]['city'] ?? $owVia) : '';
                         $viaAirportName = !empty($owVia) ? ($airportCityMap[$owVia]['name'] ?? ($owVia . ' Airport')) : '';
@@ -4863,10 +4796,10 @@
                                 $segFn = !empty($rawFn) ? (strpos($rawFn, $segVac) === 0 ? $rawFn : ($segVac . '-' . $rawFn)) : ($sFlight['FlightNumber'] ?? $f['FlightNumber']);
                                 $segFrom = !empty($sFlight['DepartureCode']) ? strtoupper($sFlight['DepartureCode']) : (!empty($sFlight['From']) ? strtoupper($sFlight['From']) : '');
                                 $segTo = !empty($sFlight['ArrivalCode']) ? strtoupper($sFlight['ArrivalCode']) : (!empty($sFlight['To']) ? strtoupper($sFlight['To']) : '');
-                                $segDepTime = !empty($sFlight['DepartureTime']) ? date('H:i', strtotime($sFlight['DepartureTime'])) : (!empty($sFlight['departure_time']) ? $sFlight['departure_time'] : '06:00');
-                                $segArrTime = !empty($sFlight['ArrivalTime']) ? date('H:i', strtotime($sFlight['ArrivalTime'])) : (!empty($sFlight['arrival_time']) ? $sFlight['arrival_time'] : '08:15');
+                                $segDepTime = !empty($sFlight['DepartureTime']) ? date('H:i', strtotime($sFlight['DepartureTime'])) : (!empty($sFlight['departure_time']) ? $sFlight['departure_time'] : '');
+                                $segArrTime = !empty($sFlight['ArrivalTime']) ? date('H:i', strtotime($sFlight['ArrivalTime'])) : (!empty($sFlight['arrival_time']) ? $sFlight['arrival_time'] : '');
                                 $segDepDate = !empty($sFlight['DepartureTime']) ? date('d M, D', strtotime($sFlight['DepartureTime'])) : (!empty($search_query['multi_legs'][$sIdx]['date']) ? date('d M, D', strtotime($search_query['multi_legs'][$sIdx]['date'])) : '');
-                                $segDur = !empty($sFlight['Duration']) ? trim($sFlight['Duration']) : '2h 15m';
+                                $segDur = !empty($sFlight['Duration']) ? trim($sFlight['Duration']) : '—';
                                 $segFromName = !empty($sFlight['DepAirportName']) ? (explode('|', $sFlight['DepAirportName'])[1] ?? explode('|', $sFlight['DepAirportName'])[0]) : ($airportNamesMap[$segFrom] ?? $segFrom);
                                 $segToName = !empty($sFlight['ArrAirportName']) ? (explode('|', $sFlight['ArrAirportName'])[1] ?? explode('|', $sFlight['ArrAirportName'])[0]) : ($airportNamesMap[$segTo] ?? $segTo);
                                 $segOperated = !empty($sFlight['OAC']) && $sFlight['OAC'] !== $segVac && isset($airlineMap[$sFlight['OAC']]) ? ('Operated by: ' . $airlineMap[$sFlight['OAC']]['name']) : '';
@@ -4876,7 +4809,7 @@
                                     $segNextDay = (date('Y-m-d', strtotime($sFlight['ArrivalTime'])) > date('Y-m-d', strtotime($sFlight['DepartureTime'])));
                                 }
 
-                                $segCheckin = !empty($sFlight['Baggage']) ? $sFlight['Baggage'] : (!empty($seg['Baggage']) ? $seg['Baggage'] : (!empty($f['Baggage']) ? $f['Baggage'] : '15Kg'));
+                                $segCheckin = !empty($sFlight['Baggage']) ? $sFlight['Baggage'] : (!empty($seg['Baggage']) ? $seg['Baggage'] : (!empty($f['Baggage']) ? $f['Baggage'] : ''));
                                 if (stripos($segCheckin, 'Adult') === false) $segCheckin .= ' (Adult)';
                                 $segCabin = !empty($sFlight['CabinBaggage']) ? $sFlight['CabinBaggage'] : '7Kg (Adult)';
                                 if (stripos($segCabin, 'Adult') === false) $segCabin .= ' (Adult)';
@@ -5134,7 +5067,14 @@
                                 <input type="hidden" name="arrival_time" value="<?php echo htmlspecialchars($f['ArrivalTime']); ?>">
                                 <input type="hidden" name="duration" value="<?php echo htmlspecialchars($f['Duration']); ?>">
                                 <input type="hidden" name="stops" value="<?php echo htmlspecialchars($f['Stops'] ?? 0); ?>">
-                                <input type="hidden" name="via" value="<?php echo htmlspecialchars(!empty($f['via']) ? $f['via'] : (!empty($f['Via']) ? $f['Via'] : ($f['Stops'] > 0 ? 'HYD' : ''))); ?>">
+                                <input type="hidden" name="via" value="<?php echo htmlspecialchars(!empty($f['via']) ? $f['via'] : (!empty($f['Via']) ? $f['Via'] : '')); ?>">
+                                <input type="hidden" name="baggage" value="<?php echo htmlspecialchars($f['Baggage'] ?? ''); ?>">
+                                <input type="hidden" name="aircraft" value="<?php echo htmlspecialchars($f['Aircraft'] ?? ''); ?>">
+                                <input type="hidden" name="departure_terminal" value="<?php echo htmlspecialchars($f['DepartureTerminal'] ?? ''); ?>">
+                                <input type="hidden" name="arrival_terminal" value="<?php echo htmlspecialchars($f['ArrivalTerminal'] ?? ''); ?>">
+                                <input type="hidden" name="arrival_date" value="<?php echo htmlspecialchars($f['ArrivalDate'] ?? ($search_query['date'] ?? '')); ?>">
+                                <input type="hidden" name="segments" value="<?php echo htmlspecialchars(json_encode($f['segments'] ?? array()), ENT_QUOTES, 'UTF-8'); ?>">
+                                <input type="hidden" name="connections" value="<?php echo htmlspecialchars(json_encode($f['connections'] ?? array()), ENT_QUOTES, 'UTF-8'); ?>">
                                 <input type="hidden" name="departure_date" value="<?php echo htmlspecialchars($search_query['date']); ?>">
                                 <input type="hidden" name="price" value="<?php echo htmlspecialchars($f['Price']); ?>">
                                 <input type="hidden" name="adults" value="<?php echo htmlspecialchars($search_query['adults'] ?? 1); ?>">
@@ -5272,8 +5212,62 @@
                                     </div>
                                 </div>
 
-                                <?php else: ?>
-                                <!-- Connecting Flight: Leg 1 + Layover Banner + Leg 2 -->
+                                <?php else:
+                                    $owSegResolved = (isset($this->benzyflightapi) && !empty($f['segments']))
+                                        ? $this->benzyflightapi->resolveFlightDisplaySegments(array(
+                                            'airline_code'    => $f['AirlineCode'] ?? '',
+                                            'airline_name'    => $f['AirlineName'] ?? '',
+                                            'airline_logo'    => $f['AirlineLogo'] ?? '',
+                                            'flight_number'   => $f['FlightNumber'] ?? '',
+                                            'from_code'       => $f['FromCode'] ?? $search_query['from_code'],
+                                            'to_code'         => $f['ToCode'] ?? $search_query['to_code'],
+                                            'departure_time'  => $f['DepartureTime'] ?? '',
+                                            'arrival_time'    => $f['ArrivalTime'] ?? '',
+                                            'departure_date'  => $f['DepartureDate'] ?? $search_query['date'],
+                                            'arrival_date'    => $f['ArrivalDate'] ?? $search_query['date'],
+                                            'duration'        => $f['Duration'] ?? '',
+                                            'aircraft'        => $f['Aircraft'] ?? '',
+                                            'checkin_baggage' => $f['Baggage'] ?? '',
+                                            'segments'        => $f['segments'] ?? array(),
+                                            'connections'     => $f['connections'] ?? array(),
+                                        ))
+                                        : array('has_real_segments' => false, 'segments' => array(), 'layovers' => array());
+                                    if (!empty($owSegResolved['has_real_segments']) && !empty($owSegResolved['segments'])):
+                                        foreach ($owSegResolved['segments'] as $owSIdx => $owSeg):
+                                ?>
+                                <div class="f-leg-card">
+                                    <div class="f-leg-airline">
+                                        <img src="<?php echo htmlspecialchars($owSeg['airline_logo'] ?: $f['AirlineLogo']); ?>" alt="" onerror="this.src='https://ui-avatars.com/api/?name=<?php echo urlencode($owSeg['airline_name'] ?: $f['AirlineName']); ?>&background=0d3470&color=fff';">
+                                        <div class="f-leg-airline-name">
+                                            <strong><?php echo htmlspecialchars($owSeg['airline_name'] ?: $f['AirlineName']); ?></strong>
+                                            <span><?php echo htmlspecialchars($owSeg['flight_number']); ?></span>
+                                        </div>
+                                    </div>
+                                    <div class="f-leg-point">
+                                        <span class="f-point-time"><?php echo htmlspecialchars($owSeg['departure_time']); ?></span>
+                                        <span class="f-point-date"><?php echo !empty($owSeg['departure_date']) ? date('D, d M y', strtotime($owSeg['departure_date'])) : htmlspecialchars($depDateFormatted); ?></span>
+                                        <span class="f-point-city"><?php echo htmlspecialchars($owSeg['from_city']); ?> [<?php echo htmlspecialchars($owSeg['from_code']); ?>]</span>
+                                        <span class="f-point-airport"><?php echo htmlspecialchars($owSeg['from_airport']); ?></span>
+                                        <?php if (!empty($owSeg['from_terminal'])): ?><span class="f-point-terminal"><?php echo htmlspecialchars($owSeg['from_terminal']); ?></span><?php endif; ?>
+                                    </div>
+                                    <div class="f-leg-mid">
+                                        <span class="f-leg-duration"><?php echo htmlspecialchars($owSeg['duration']); ?></span>
+                                        <div class="f-leg-flight-line"><i class="fa-solid fa-plane"></i></div>
+                                    </div>
+                                    <div class="f-leg-point">
+                                        <span class="f-point-time"><?php echo htmlspecialchars($owSeg['arrival_time']); ?></span>
+                                        <span class="f-point-date"><?php echo !empty($owSeg['arrival_date']) ? date('D, d M y', strtotime($owSeg['arrival_date'])) : htmlspecialchars($arrDateFormatted); ?></span>
+                                        <span class="f-point-city"><?php echo htmlspecialchars($owSeg['to_city']); ?> [<?php echo htmlspecialchars($owSeg['to_code']); ?>]</span>
+                                        <span class="f-point-airport"><?php echo htmlspecialchars($owSeg['to_airport']); ?></span>
+                                        <?php if (!empty($owSeg['to_terminal'])): ?><span class="f-point-terminal"><?php echo htmlspecialchars($owSeg['to_terminal']); ?></span><?php endif; ?>
+                                    </div>
+                                </div>
+                                <?php if (isset($owSegResolved['layovers'][$owSIdx])): $owLay = $owSegResolved['layovers'][$owSIdx]; ?>
+                                <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:8px 14px; margin:14px 0; font-size:12.5px; color:#1e40af; font-weight:700; display:flex; align-items:center; gap:8px;">
+                                    <i class="fa-solid fa-clock"></i> Change planes at <?php echo htmlspecialchars($owLay['full_label']); ?><?php if (!empty($owLay['duration'])): ?>, Connecting Time: <?php echo htmlspecialchars($owLay['duration']); ?><?php endif; ?>
+                                </div>
+                                <?php endif; ?>
+                                <?php endforeach; else: ?>
                                 <div class="f-leg-card">
                                     <div class="f-leg-airline">
                                         <img src="<?php echo htmlspecialchars($f['AirlineLogo']); ?>" alt="" onerror="this.src='https://ui-avatars.com/api/?name=<?php echo urlencode($f['AirlineName']); ?>&background=0d3470&color=fff';">
@@ -5282,67 +5276,27 @@
                                             <span><?php echo htmlspecialchars($f['FlightNumber']); ?></span>
                                         </div>
                                     </div>
-
                                     <div class="f-leg-point">
                                         <span class="f-point-time"><?php echo htmlspecialchars($f['DepartureTime']); ?></span>
                                         <span class="f-point-date"><?php echo htmlspecialchars($depDateFormatted); ?></span>
                                         <span class="f-point-city"><?php echo htmlspecialchars($fromCity); ?> [<?php echo htmlspecialchars($search_query['from_code']); ?>]</span>
                                         <span class="f-point-airport"><?php echo htmlspecialchars($fromAirportName); ?></span>
-                                        <span class="f-point-terminal"><?php echo htmlspecialchars($depTerminal); ?></span>
+                                        <?php if (!empty($depTerminal)): ?><span class="f-point-terminal"><?php echo htmlspecialchars($depTerminal); ?></span><?php endif; ?>
                                     </div>
-
                                     <div class="f-leg-mid">
-                                        <span class="f-leg-duration">2h 15m</span>
-                                        <div class="f-leg-flight-line">
-                                            <i class="fa-solid fa-plane"></i>
-                                        </div>
+                                        <span class="f-leg-duration"><?php echo htmlspecialchars($f['Duration']); ?></span>
+                                        <div class="f-leg-flight-line"><i class="fa-solid fa-plane"></i></div>
+                                        <span style="font-size:11px; color:#d97706; font-weight:700;"><?php echo (int)$owStops; ?> Stop<?php echo !empty($owVia) ? (' via ' . htmlspecialchars($owVia)) : ''; ?></span>
                                     </div>
-
-                                    <div class="f-leg-point">
-                                        <span class="f-point-time">Layover Arr</span>
-                                        <span class="f-point-date"><?php echo htmlspecialchars($depDateFormatted); ?></span>
-                                        <span class="f-point-city"><?php echo htmlspecialchars($viaCity); ?> [<?php echo htmlspecialchars($owVia); ?>]</span>
-                                        <span class="f-point-airport"><?php echo htmlspecialchars($viaAirportName); ?></span>
-                                        <span class="f-point-terminal">Terminal 1</span>
-                                    </div>
-                                </div>
-
-                                <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:6px; padding:8px 14px; margin:14px 0; font-size:12.5px; color:#1e40af; font-weight:700; display:flex; align-items:center; gap:8px;">
-                                    <i class="fa-solid fa-clock"></i> Layover in <?php echo htmlspecialchars($viaCity); ?> (<?php echo htmlspecialchars($owVia); ?>): 1h 45m
-                                </div>
-
-                                <div class="f-leg-card">
-                                    <div class="f-leg-airline">
-                                        <img src="<?php echo htmlspecialchars($f['AirlineLogo']); ?>" alt="" onerror="this.src='https://ui-avatars.com/api/?name=<?php echo urlencode($f['AirlineName']); ?>&background=0d3470&color=fff';">
-                                        <div class="f-leg-airline-name">
-                                            <strong><?php echo htmlspecialchars($f['AirlineName']); ?></strong>
-                                            <span><?php echo htmlspecialchars($f['AirlineCode']); ?>-<?php echo rand(400, 899); ?></span>
-                                        </div>
-                                    </div>
-
-                                    <div class="f-leg-point">
-                                        <span class="f-point-time">Layover Dep</span>
-                                        <span class="f-point-date"><?php echo htmlspecialchars($depDateFormatted); ?></span>
-                                        <span class="f-point-city"><?php echo htmlspecialchars($viaCity); ?> [<?php echo htmlspecialchars($owVia); ?>]</span>
-                                        <span class="f-point-airport"><?php echo htmlspecialchars($viaAirportName); ?></span>
-                                        <span class="f-point-terminal">Terminal 1</span>
-                                    </div>
-
-                                    <div class="f-leg-mid">
-                                        <span class="f-leg-duration">2h 10m</span>
-                                        <div class="f-leg-flight-line">
-                                            <i class="fa-solid fa-plane"></i>
-                                        </div>
-                                    </div>
-
                                     <div class="f-leg-point">
                                         <span class="f-point-time"><?php echo htmlspecialchars($f['ArrivalTime']); ?></span>
                                         <span class="f-point-date"><?php echo htmlspecialchars($arrDateFormatted); ?><?php if ($isNextDay): ?> <small style="color:#ef4444; font-weight:700;">Next Day</small><?php endif; ?></span>
                                         <span class="f-point-city"><?php echo htmlspecialchars($toCity); ?> [<?php echo htmlspecialchars($search_query['to_code']); ?>]</span>
                                         <span class="f-point-airport"><?php echo htmlspecialchars($toAirportName); ?></span>
-                                        <span class="f-point-terminal"><?php echo htmlspecialchars($arrTerminal); ?></span>
+                                        <?php if (!empty($arrTerminal)): ?><span class="f-point-terminal"><?php echo htmlspecialchars($arrTerminal); ?></span><?php endif; ?>
                                     </div>
                                 </div>
+                                <?php endif; ?>
                                 <?php endif; ?>
 
                                 <div class="f-info-bottom-ribbon">
@@ -5814,6 +5768,13 @@
                 <input type="hidden" name="duration" id="ipf_duration" value="">
                 <input type="hidden" name="stops" id="ipf_stops" value="">
                 <input type="hidden" name="via" id="ipf_via" value="">
+                <input type="hidden" name="baggage" id="ipf_baggage" value="">
+                <input type="hidden" name="aircraft" id="ipf_aircraft" value="">
+                <input type="hidden" name="departure_terminal" id="ipf_departure_terminal" value="">
+                <input type="hidden" name="arrival_terminal" id="ipf_arrival_terminal" value="">
+                <input type="hidden" name="arrival_date" id="ipf_arrival_date" value="">
+                <input type="hidden" name="segments" id="ipf_segments" value="">
+                <input type="hidden" name="connections" id="ipf_connections" value="">
                 <input type="hidden" name="return_airline_name" id="ipf_return_airline_name" value="">
                 <input type="hidden" name="return_airline_logo" id="ipf_return_airline_logo" value="">
                 <input type="hidden" name="return_flight_number" id="ipf_return_flight_number" value="">
@@ -5828,6 +5789,13 @@
                 <input type="hidden" name="return_duration" id="ipf_return_duration" value="">
                 <input type="hidden" name="return_stops" id="ipf_return_stops" value="">
                 <input type="hidden" name="return_via" id="ipf_return_via" value="">
+                <input type="hidden" name="return_baggage" id="ipf_return_baggage" value="">
+                <input type="hidden" name="return_aircraft" id="ipf_return_aircraft" value="">
+                <input type="hidden" name="return_departure_terminal" id="ipf_return_departure_terminal" value="">
+                <input type="hidden" name="return_arrival_terminal" id="ipf_return_arrival_terminal" value="">
+                <input type="hidden" name="return_arrival_date" id="ipf_return_arrival_date" value="">
+                <input type="hidden" name="return_segments" id="ipf_return_segments" value="">
+                <input type="hidden" name="return_connections" id="ipf_return_connections" value="">
                 <input type="hidden" name="onward_fare_type" value="Retail">
                 <input type="hidden" name="return_fare_type" value="Retail">
                 <input type="hidden" name="adults" value="<?php echo (int)($search_query['adults'] ?? 1); ?>">
@@ -5947,9 +5915,16 @@
                 setVal('ipf_arrival_time', activeO.arrival_time);
                 setVal('ipf_price', pairMeta.alloc_onward_gross);
                 setVal('ipf_flight_index', pairMeta.onward_index || activeO.flight_index || '');
-                setVal('ipf_duration', activeO.duration || '02h 15m');
+                setVal('ipf_duration', activeO.duration || '');
                 setVal('ipf_stops', activeO.stops || 0);
                 setVal('ipf_via', activeO.via || '');
+                setVal('ipf_baggage', activeO.baggage || '');
+                setVal('ipf_aircraft', activeO.aircraft || '');
+                setVal('ipf_departure_terminal', activeO.departure_terminal || '');
+                setVal('ipf_arrival_terminal', activeO.arrival_terminal || '');
+                setVal('ipf_arrival_date', activeO.arrival_date || '');
+                setVal('ipf_segments', JSON.stringify(activeO.segments || []));
+                setVal('ipf_connections', JSON.stringify(activeO.connections || []));
                 setVal('ipf_return_airline_name', activeR.airline_name);
                 setVal('ipf_return_airline_logo', activeR.airline_logo);
                 setVal('ipf_return_flight_number', activeR.flight_number);
@@ -5957,9 +5932,16 @@
                 setVal('ipf_return_arrival_time', activeR.arrival_time);
                 setVal('ipf_return_price', pairMeta.alloc_return_gross);
                 setVal('ipf_return_flight_index', pairMeta.return_index || activeR.flight_index || '');
-                setVal('ipf_return_duration', activeR.duration || '02h 15m');
+                setVal('ipf_return_duration', activeR.duration || '');
                 setVal('ipf_return_stops', activeR.stops || 0);
                 setVal('ipf_return_via', activeR.via || '');
+                setVal('ipf_return_baggage', activeR.baggage || '');
+                setVal('ipf_return_aircraft', activeR.aircraft || '');
+                setVal('ipf_return_departure_terminal', activeR.departure_terminal || '');
+                setVal('ipf_return_arrival_terminal', activeR.arrival_terminal || '');
+                setVal('ipf_return_arrival_date', activeR.arrival_date || '');
+                setVal('ipf_return_segments', JSON.stringify(activeR.segments || []));
+                setVal('ipf_return_connections', JSON.stringify(activeR.connections || []));
                 const refFlag = cardObj.refundable ? '1' : '0';
                 setVal('ipf_refundable', refFlag);
                 setVal('ipf_is_refundable', refFlag);
@@ -6027,11 +6009,11 @@
 
                     <div style="background: #ffffff; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 10px 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px;" id="onwardFlightGroup">
                         <?php foreach ($onwardFlights as $idx => $f): 
-                            $fSeats = $f['SeatsLeft'] ?? rand(3, 9);
-                            $fDepTime = $f['DepartureTime'] ?? '06:00';
+                            $fSeats = $f['SeatsLeft'] ?? '';
+                            $fDepTime = $f['DepartureTime'] ?? '';
                             $fDepHr = (int)substr($fDepTime, 0, 2);
                             $fDepSlot = ($fDepHr >= 5 && $fDepHr < 12) ? 'morning' : (($fDepHr >= 12 && $fDepHr < 18) ? 'afternoon' : (($fDepHr >= 18 && $fDepHr < 23) ? 'evening' : 'night'));
-                            preg_match('/(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?/i', (string)($f['Duration'] ?? '2h 15m'), $fDurM);
+                            preg_match('/(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?/i', (string)($f['Duration'] ?? ''), $fDurM);
                             $fDurMins = max(15, ((int)($fDurM[1] ?? 0) * 60) + (int)($fDurM[2] ?? 0));
                         ?>
                         <label class="rt-card onward-card <?php echo ($idx === 0) ? 'selected-rt-card' : ''; ?>" data-stops="<?php echo (int)($f['Stops'] ?? 0); ?>" data-airline="<?php echo htmlspecialchars($f['AirlineCode'] ?? '6E'); ?>" data-price="<?php echo (float)$f['Price']; ?>" data-duration-mins="<?php echo $fDurMins; ?>" data-depslot="<?php echo $fDepSlot; ?>" data-refundable="<?php echo !empty($f['Refundable']) ? '1' : '0'; ?>" style="display: block; cursor: pointer; border: 2px solid <?php echo ($idx === 0) ? '#2563eb' : '#e2e8f0'; ?>; border-radius: 8px; padding: 12px; transition: all 0.2s; background: <?php echo ($idx === 0) ? '#eff6ff' : '#fff'; ?>;">
@@ -6063,7 +6045,7 @@
                                     <div style="height: 1px; background: #cbd5e1; width: 50px; margin: 2px auto;"></div>
                                     <span style="color: <?php echo ($f['Stops'] == 0) ? '#16a34a' : '#d97706'; ?>; font-weight: 700;">
                                         <?php 
-                                        $layover = !empty($f['via']) ? $f['via'] : (!empty($f['Via']) ? $f['Via'] : ($f['Stops'] > 0 ? 'HYD' : ''));
+                                        $layover = !empty($f['via']) ? $f['via'] : (!empty($f['Via']) ? $f['Via'] : '');
                                         echo ($f['Stops'] == 0) ? 'Non Stop' : ($f['Stops'] . ' Stop' . ($layover ? (', Via ' . htmlspecialchars($layover)) : '')); 
                                         ?>
                                     </span>
@@ -6146,7 +6128,7 @@
                                     <div style="height: 1px; background: #cbd5e1; width: 50px; margin: 2px auto;"></div>
                                     <span style="color: <?php echo ($rf['Stops'] == 0) ? '#16a34a' : '#d97706'; ?>; font-weight: 700;">
                                         <?php 
-                                        $rLayover = !empty($rf['via']) ? $rf['via'] : (!empty($rf['Via']) ? $rf['Via'] : ($rf['Stops'] > 0 ? 'HYD' : ''));
+                                        $rLayover = !empty($rf['via']) ? $rf['via'] : (!empty($rf['Via']) ? $rf['Via'] : '');
                                         echo ($rf['Stops'] == 0) ? 'Non Stop' : ($rf['Stops'] . ' Stop' . ($rLayover ? (', Via ' . htmlspecialchars($rLayover)) : '')); 
                                         ?>
                                     </span>
@@ -6343,6 +6325,13 @@
                             <input type="hidden" name="duration" id="rt_duration" value="">
                             <input type="hidden" name="stops" id="rt_stops" value="">
                             <input type="hidden" name="via" id="rt_via" value="">
+                            <input type="hidden" name="baggage" id="rt_baggage" value="">
+                            <input type="hidden" name="aircraft" id="rt_aircraft" value="">
+                            <input type="hidden" name="departure_terminal" id="rt_departure_terminal" value="">
+                            <input type="hidden" name="arrival_terminal" id="rt_arrival_terminal" value="">
+                            <input type="hidden" name="arrival_date" id="rt_arrival_date" value="">
+                            <input type="hidden" name="segments" id="rt_segments" value="">
+                            <input type="hidden" name="connections" id="rt_connections" value="">
                             
                             <!-- Return Details -->
                             <input type="hidden" name="return_airline_name" id="rt_return_airline_name" value="">
@@ -6359,6 +6348,13 @@
                             <input type="hidden" name="return_duration" id="rt_return_duration" value="">
                             <input type="hidden" name="return_stops" id="rt_return_stops" value="">
                             <input type="hidden" name="return_via" id="rt_return_via" value="">
+                            <input type="hidden" name="return_baggage" id="rt_return_baggage" value="">
+                            <input type="hidden" name="return_aircraft" id="rt_return_aircraft" value="">
+                            <input type="hidden" name="return_departure_terminal" id="rt_return_departure_terminal" value="">
+                            <input type="hidden" name="return_arrival_terminal" id="rt_return_arrival_terminal" value="">
+                            <input type="hidden" name="return_arrival_date" id="rt_return_arrival_date" value="">
+                            <input type="hidden" name="return_segments" id="rt_return_segments" value="">
+                            <input type="hidden" name="return_connections" id="rt_return_connections" value="">
 
                             <!-- Fare Types (Screenshots 2 & 3) -->
                             <input type="hidden" name="onward_fare_type" id="rt_onward_fare_type" value="Retail">
@@ -6554,13 +6550,13 @@
                                 <tbody>
                                     <tr>
                                         <td><strong style="color: #0d3470;" id="rtBaggageSectorOnward"><?php echo htmlspecialchars($search_query['from_code']); ?> - <?php echo htmlspecialchars($search_query['to_code']); ?></strong></td>
-                                        <td><i class="fa-solid fa-suitcase" style="color:#0ea5e9; margin-right:5px;"></i> 15 Kgs (1 piece only) / Adult</td>
-                                        <td><i class="fa-solid fa-briefcase" style="color:#64748b; margin-right:5px;"></i> 7 Kgs (1 piece only) / Adult</td>
+                                        <td id="rtBaggageCheckinOnward"><i class="fa-solid fa-suitcase" style="color:#0ea5e9; margin-right:5px;"></i> As per Airline</td>
+                                        <td id="rtBaggageCabinOnward"><i class="fa-solid fa-briefcase" style="color:#64748b; margin-right:5px;"></i> 7 Kg / Adult</td>
                                     </tr>
                                     <tr>
                                         <td><strong style="color: #0d3470;" id="rtBaggageSectorReturn"><?php echo htmlspecialchars($search_query['to_code']); ?> - <?php echo htmlspecialchars($search_query['from_code']); ?></strong></td>
-                                        <td><i class="fa-solid fa-suitcase" style="color:#0ea5e9; margin-right:5px;"></i> 15 Kgs (1 piece only) / Adult</td>
-                                        <td><i class="fa-solid fa-briefcase" style="color:#64748b; margin-right:5px;"></i> 7 Kgs (1 piece only) / Adult</td>
+                                        <td id="rtBaggageCheckinReturn"><i class="fa-solid fa-suitcase" style="color:#0ea5e9; margin-right:5px;"></i> As per Airline</td>
+                                        <td id="rtBaggageCabinReturn"><i class="fa-solid fa-briefcase" style="color:#64748b; margin-right:5px;"></i> 7 Kg / Adult</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -6670,9 +6666,16 @@
                         document.getElementById('rt_onward_price').value = o.Price;
                     }
                     document.getElementById('rt_flight_index').value = o.FlightIndex || o.flight_index || o.Index || ((o.FlightNumber ? o.FlightNumber.substring(0, 2) : '6E') + '|1');
-                    document.getElementById('rt_duration').value = o.Duration || '02h 15m';
+                    document.getElementById('rt_duration').value = o.Duration || '';
                     document.getElementById('rt_stops').value = (o.Stops !== undefined) ? o.Stops : 0;
-                    document.getElementById('rt_via').value = o.via || o.Via || (o.Stops > 0 ? 'HYD' : '');
+                    document.getElementById('rt_via').value = o.via || o.Via || '';
+                    const elBagO = document.getElementById('rt_baggage'); if (elBagO) elBagO.value = o.Baggage || '';
+                    const elAcO = document.getElementById('rt_aircraft'); if (elAcO) elAcO.value = o.Aircraft || '';
+                    const elDepTO = document.getElementById('rt_departure_terminal'); if (elDepTO) elDepTO.value = o.DepartureTerminal || '';
+                    const elArrTO = document.getElementById('rt_arrival_terminal'); if (elArrTO) elArrTO.value = o.ArrivalTerminal || '';
+                    const elArrDO = document.getElementById('rt_arrival_date'); if (elArrDO) elArrDO.value = o.ArrivalDate || '';
+                    const elSegO = document.getElementById('rt_segments'); if (elSegO) elSegO.value = JSON.stringify(o.segments || []);
+                    const elConnO = document.getElementById('rt_connections'); if (elConnO) elConnO.value = JSON.stringify(o.connections || []);
                     const elRefO = document.getElementById('rt_onward_refundable');
                     if (elRefO) elRefO.value = (o && o.Refundable) ? '1' : '0';
                     const elRef = document.getElementById('rt_refundable');
@@ -6708,9 +6711,16 @@
                         document.getElementById('rt_return_price').value = r.Price;
                     }
                     document.getElementById('rt_return_flight_index').value = r.FlightIndex || r.flight_index || r.Index || ((r.FlightNumber ? r.FlightNumber.substring(0, 2) : '6E') + '|1');
-                    document.getElementById('rt_return_duration').value = r.Duration || '02h 15m';
+                    document.getElementById('rt_return_duration').value = r.Duration || '';
                     document.getElementById('rt_return_stops').value = (r.Stops !== undefined) ? r.Stops : 0;
-                    document.getElementById('rt_return_via').value = r.via || r.Via || (r.Stops > 0 ? 'HYD' : '');
+                    document.getElementById('rt_return_via').value = r.via || r.Via || '';
+                    const elBagR = document.getElementById('rt_return_baggage'); if (elBagR) elBagR.value = r.Baggage || '';
+                    const elAcR = document.getElementById('rt_return_aircraft'); if (elAcR) elAcR.value = r.Aircraft || '';
+                    const elDepTR = document.getElementById('rt_return_departure_terminal'); if (elDepTR) elDepTR.value = r.DepartureTerminal || '';
+                    const elArrTR = document.getElementById('rt_return_arrival_terminal'); if (elArrTR) elArrTR.value = r.ArrivalTerminal || '';
+                    const elArrDR = document.getElementById('rt_return_arrival_date'); if (elArrDR) elArrDR.value = r.ArrivalDate || '';
+                    const elSegR = document.getElementById('rt_return_segments'); if (elSegR) elSegR.value = JSON.stringify(r.segments || []);
+                    const elConnR = document.getElementById('rt_return_connections'); if (elConnR) elConnR.value = JSON.stringify(r.connections || []);
                     const elRefR = document.getElementById('rt_return_refundable');
                     if (elRefR) elRefR.value = (r && r.Refundable) ? '1' : '0';
 
@@ -6803,7 +6813,18 @@
 
                     const pane = document.getElementById('rtPaneBaggage');
                     if (pane) pane.style.display = 'block';
+                    updateRtModalBaggage();
                 }
+            }
+
+            function updateRtModalBaggage() {
+                const o = onwardData[currentRtOnwardIdx] || onwardData[0] || {};
+                const r = returnData[currentRtReturnIdx] || returnData[0] || {};
+                const elO = document.getElementById('rtBaggageCheckinOnward');
+                const elR = document.getElementById('rtBaggageCheckinReturn');
+                const fmtBag = (val) => val ? String(val).trim() + ' / Adult' : 'As per Airline';
+                if (elO) elO.innerHTML = `<i class="fa-solid fa-suitcase" style="color:#0ea5e9; margin-right:5px;"></i> ${fmtBag(o.Baggage || '')}`;
+                if (elR) elR.innerHTML = `<i class="fa-solid fa-suitcase" style="color:#0ea5e9; margin-right:5px;"></i> ${fmtBag(r.Baggage || '')}`;
             }
 
             function switchRtRuleSub(type) {
@@ -6825,148 +6846,151 @@
                 }
             }
 
-            // Render Segment Legs into Modal (Screenshot 2 Matching)
+            // Render Segment Legs into Modal (Live API Segments or Honest Summary)
             function renderRtFlightInfo(sector) {
+                updateRtModalBaggage();
                 const isO = (sector === 'onward');
                 const f = isO ? (onwardData[currentRtOnwardIdx] || onwardData[0]) : (returnData[currentRtReturnIdx] || returnData[0]);
                 if (!f) return;
 
-                const fromCode = isO ? rtSearchQuery.from_code : rtSearchQuery.to_code;
-                const toCode = isO ? rtSearchQuery.to_code : rtSearchQuery.from_code;
-                const depDateStr = isO ? rtSearchQuery.date : rtSearchQuery.return_date;
+                const escRt = (v) => String(v === undefined || v === null ? '' : v)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                const fmtRtDate = (dateStr) => {
+                    if (!dateStr) return '';
+                    try {
+                        const d = new Date(String(dateStr).slice(0, 10) + 'T00:00:00');
+                        if (!isNaN(d.getTime())) {
+                            const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+                            const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+                            return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${String(d.getFullYear()).slice(-2)}`;
+                        }
+                    } catch (e) {}
+                    return dateStr;
+                };
+
+                const fromCode = (f.FromCode || (isO ? rtSearchQuery.from_code : rtSearchQuery.to_code) || '').toUpperCase();
+                const toCode = (f.ToCode || (isO ? rtSearchQuery.to_code : rtSearchQuery.from_code) || '').toUpperCase();
+                const depDateStr = f.DepartureDate || (isO ? rtSearchQuery.date : rtSearchQuery.return_date) || '';
+                const arrDateStr = f.ArrivalDate || depDateStr;
 
                 const fromCity = (rtAirportCityMap[fromCode] && rtAirportCityMap[fromCode].city) || fromCode;
                 const toCity = (rtAirportCityMap[toCode] && rtAirportCityMap[toCode].city) || toCode;
-                const fromAirport = (rtAirportCityMap[fromCode] && rtAirportCityMap[fromCode].name) || (fromCode + ' Airport');
-                const toAirport = (rtAirportCityMap[toCode] && rtAirportCityMap[toCode].name) || (toCode + ' Airport');
-                const depTerminal = (rtAirportCityMap[fromCode] && rtAirportCityMap[fromCode].terminal) || 'Terminal 1';
-                const arrTerminal = (rtAirportCityMap[toCode] && rtAirportCityMap[toCode].terminal) || 'Terminal 2';
+                const fromAirport = (rtAirportCityMap[fromCode] && rtAirportCityMap[fromCode].name) || (fromCode ? (fromCode + ' Airport') : '');
+                const toAirport = (rtAirportCityMap[toCode] && rtAirportCityMap[toCode].name) || (toCode ? (toCode + ' Airport') : '');
+                const depTerminal = f.DepartureTerminal || '';
+                const arrTerminal = f.ArrivalTerminal || '';
 
-                // Format Date: e.g. "Wed, 21 Oct 26" and "21 Oct"
-                let dateFormatted = depDateStr;
                 let routeDateFormatted = depDateStr;
                 try {
-                    const d = new Date(depDateStr + 'T00:00:00');
+                    const d = new Date(String(depDateStr).slice(0, 10) + 'T00:00:00');
                     if (!isNaN(d.getTime())) {
-                        const dayNum = d.getDate();
                         const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-                        const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-                        const mStr = months[d.getMonth()];
-                        const dayStr = days[d.getDay()];
-                        const yStr = String(d.getFullYear()).slice(-2);
-                        dateFormatted = `${dayStr}, ${dayNum} ${mStr} ${yStr}`;
-                        routeDateFormatted = `${dayNum} ${mStr}`;
+                        routeDateFormatted = `${d.getDate()} ${months[d.getMonth()]}`;
                     }
                 } catch(e) {}
 
                 document.getElementById('rtModalRouteText').textContent = `${fromCity} ➔ ${toCity} , ${routeDateFormatted}`;
-                
-                const code = (f.AirlineCode || '6E').toUpperCase();
-                let aircraft = f.Aircraft || (code === 'SG' ? 'Boeing 737' : (code === 'AI' || code === 'IX' ? 'Boeing 737Max' : 'Airbus A320'));
-                document.getElementById('rtModalAircraft').textContent = aircraft;
+                document.getElementById('rtModalAircraft').textContent = f.Aircraft || '—';
                 document.getElementById('rtModalCabin').textContent = rtSearchQuery.cabin_class || 'Economy';
 
                 const stops = parseInt(f.Stops || 0);
-                const viaCode = (f.via || f.Via || (stops > 0 ? 'BHO' : '')).toUpperCase();
-                const viaCity = (rtAirportCityMap[viaCode] && rtAirportCityMap[viaCode].city) || (viaCode === 'BHO' ? 'Bhopal' : (viaCode === 'GOX' ? 'Goa' : (viaCode || 'Connecting')));
-                const viaAirport = (rtAirportCityMap[viaCode] && rtAirportCityMap[viaCode].name) || (viaCity + ' Airport');
+                const viaCode = String(f.via || f.Via || '').toUpperCase();
+                const viaCity = viaCode ? ((rtAirportCityMap[viaCode] && rtAirportCityMap[viaCode].city) || viaCode) : '';
+                const segs = Array.isArray(f.segments) ? f.segments : (Array.isArray(f.Segments) ? f.Segments : []);
+                const conns = Array.isArray(f.connections) ? f.connections : (Array.isArray(f.Connections) ? f.Connections : []);
 
                 const container = document.getElementById('rtModalSegmentsContainer');
                 let html = '';
 
-                if (stops === 0) {
-                    // Non-Stop Leg
+                if (segs.length >= 2) {
+                    segs.forEach((seg, idx) => {
+                        const sFrom = String(seg.from_code || fromCode).toUpperCase();
+                        const sTo   = String(seg.to_code || toCode).toUpperCase();
+                        const sFromCity = seg.from_city || (rtAirportCityMap[sFrom] && rtAirportCityMap[sFrom].city) || sFrom;
+                        const sToCity   = seg.to_city || (rtAirportCityMap[sTo] && rtAirportCityMap[sTo].city) || sTo;
+                        const sFromAp   = seg.from_airport || (rtAirportCityMap[sFrom] && rtAirportCityMap[sFrom].name) || (sFrom + ' Airport');
+                        const sToAp     = seg.to_airport || (rtAirportCityMap[sTo] && rtAirportCityMap[sTo].name) || (sTo + ' Airport');
+                        const sFromTerm = seg.from_terminal || '';
+                        const sToTerm   = seg.to_terminal || '';
+                        const sAirline  = seg.airline_name || f.AirlineName || '';
+                        const sLogo     = seg.airline_logo || f.AirlineLogo || '';
+                        const sFn       = seg.flight_number || f.FlightNumber || '';
+                        const sDepTime  = seg.departure_time || f.DepartureTime || '';
+                        const sArrTime  = seg.arrival_time || f.ArrivalTime || '';
+                        const sDepDate  = fmtRtDate(seg.departure_date || depDateStr);
+                        const sArrDate  = fmtRtDate(seg.arrival_date || seg.departure_date || arrDateStr);
+                        const sDur      = seg.duration || '';
+
+                        html += `
+                        <div class="f-leg-card" style="padding: 10px 0;">
+                            <div class="f-leg-airline">
+                                <img src="${escRt(sLogo)}" alt="logo" onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(sAirline)}&background=0d3470&color=fff';" style="width: 38px; height: 38px; object-fit: contain;">
+                                <div class="f-leg-airline-name">
+                                    <strong>${escRt(sAirline)}</strong>
+                                    <span>${escRt(sFn)}</span>
+                                </div>
+                            </div>
+                            <div class="f-leg-point">
+                                <span class="f-point-time">${escRt(sDepTime)}</span>
+                                <span class="f-point-date">${escRt(sDepDate)}</span>
+                                <span class="f-point-city">${escRt(sFromCity)} [${escRt(sFrom)}]</span>
+                                <span class="f-point-airport">${escRt(sFromAp)}</span>
+                                ${sFromTerm ? `<span class="f-point-terminal">${escRt(sFromTerm)}</span>` : ''}
+                            </div>
+                            <div class="f-leg-mid">
+                                ${sDur ? `<span class="f-leg-duration">${escRt(sDur)}</span>` : ''}
+                                <div class="f-leg-flight-line"><i class="fa-solid fa-plane"></i></div>
+                            </div>
+                            <div class="f-leg-point">
+                                <span class="f-point-time">${escRt(sArrTime)}</span>
+                                <span class="f-point-date">${escRt(sArrDate)}</span>
+                                <span class="f-point-city">${escRt(sToCity)} [${escRt(sTo)}]</span>
+                                <span class="f-point-airport">${escRt(sToAp)}</span>
+                                ${sToTerm ? `<span class="f-point-terminal">${escRt(sToTerm)}</span>` : ''}
+                            </div>
+                        </div>`;
+
+                        if (idx < segs.length - 1) {
+                            const conn = conns[idx] || {};
+                            const cCode = String(conn.airport_code || sTo).toUpperCase();
+                            const cLabel = conn.full_label || ((conn.airport_name || sToAp) + ' (' + cCode + ')');
+                            const cDur = conn.duration || '';
+                            html += `
+                            <div style="background: #0284c7; color: #ffffff; padding: 9px 18px; border-radius: 6px; font-size: 12px; font-weight: 700; text-align: center; margin: 12px 0; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                                <i class="fa-solid fa-plane-circle-exclamation" style="font-size: 13px;"></i>
+                                <span>Change planes at ${escRt(cLabel)}${cDur ? '. Connecting Time: ' + escRt(cDur) : ''}</span>
+                            </div>`;
+                        }
+                    });
+                } else {
+                    const stopLabel = stops === 0 ? 'Non Stop' : `${stops} ${stops > 1 ? 'Stops' : 'Stop'}${viaCode ? (' Via ' + (viaCity || viaCode)) : ''}`;
                     html = `
                     <div class="f-leg-card" style="padding: 15px 0;">
                         <div class="f-leg-airline">
-                            <img src="${f.AirlineLogo}" alt="logo" onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(f.AirlineName)}&background=0d3470&color=fff';" style="width: 38px; height: 38px; object-fit: contain;">
+                            <img src="${escRt(f.AirlineLogo)}" alt="logo" onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(f.AirlineName)}&background=0d3470&color=fff';" style="width: 38px; height: 38px; object-fit: contain;">
                             <div class="f-leg-airline-name">
-                                <strong>${f.AirlineName}</strong>
-                                <span>${f.FlightNumber}</span>
+                                <strong>${escRt(f.AirlineName)}</strong>
+                                <span>${escRt(f.FlightNumber)}</span>
                             </div>
                         </div>
                         <div class="f-leg-point">
-                            <span class="f-point-time">${f.DepartureTime}</span>
-                            <span class="f-point-date">${dateFormatted}</span>
-                            <span class="f-point-city">${fromCity} [${fromCode}]</span>
-                            <span class="f-point-airport">${fromAirport}</span>
-                            <span class="f-point-terminal">${depTerminal}</span>
+                            <span class="f-point-time">${escRt(f.DepartureTime)}</span>
+                            <span class="f-point-date">${escRt(fmtRtDate(depDateStr))}</span>
+                            <span class="f-point-city">${escRt(fromCity)} [${escRt(fromCode)}]</span>
+                            <span class="f-point-airport">${escRt(fromAirport)}</span>
+                            ${depTerminal ? `<span class="f-point-terminal">${escRt(depTerminal)}</span>` : ''}
                         </div>
                         <div class="f-leg-mid">
-                            <span class="f-leg-duration">${f.Duration}</span>
+                            <span class="f-leg-duration">${escRt(f.Duration || '—')}</span>
                             <div class="f-leg-flight-line"><i class="fa-solid fa-plane"></i></div>
-                            <span style="font-size: 11px; color: #16a34a; font-weight: 700;">Non Stop</span>
+                            <span style="font-size: 11px; color: ${stops === 0 ? '#16a34a' : '#b45309'}; font-weight: 700;">${escRt(stopLabel)}</span>
                         </div>
                         <div class="f-leg-point">
-                            <span class="f-point-time">${f.ArrivalTime}</span>
-                            <span class="f-point-date">${dateFormatted}</span>
-                            <span class="f-point-city">${toCity} [${toCode}]</span>
-                            <span class="f-point-airport">${toAirport}</span>
-                            <span class="f-point-terminal">${arrTerminal}</span>
-                        </div>
-                    </div>`;
-                } else {
-                    // 1+ Stop Legs with connecting layover banner (Screenshot 2 exact match)
-                    html = `
-                    <!-- Leg 1 -->
-                    <div class="f-leg-card" style="padding: 10px 0;">
-                        <div class="f-leg-airline">
-                            <img src="${f.AirlineLogo}" alt="logo" onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(f.AirlineName)}&background=0d3470&color=fff';" style="width: 38px; height: 38px; object-fit: contain;">
-                            <div class="f-leg-airline-name">
-                                <strong>${f.AirlineName}</strong>
-                                <span>${f.FlightNumber}</span>
-                            </div>
-                        </div>
-                        <div class="f-leg-point">
-                            <span class="f-point-time">${f.DepartureTime}</span>
-                            <span class="f-point-date">${dateFormatted}</span>
-                            <span class="f-point-city">${fromCity} [${fromCode}]</span>
-                            <span class="f-point-airport">${fromAirport}</span>
-                            <span class="f-point-terminal">${depTerminal}</span>
-                        </div>
-                        <div class="f-leg-mid">
-                            <span class="f-leg-duration">1 Hr. 40 Min.</span>
-                            <div class="f-leg-flight-line"><i class="fa-solid fa-plane"></i></div>
-                        </div>
-                        <div class="f-leg-point">
-                            <span class="f-point-time">14:50</span>
-                            <span class="f-point-date">${dateFormatted}</span>
-                            <span class="f-point-city">${viaCity} [${viaCode}]</span>
-                            <span class="f-point-airport">${viaAirport}</span>
-                        </div>
-                    </div>
-
-                    <!-- Layover Banner (Screenshot 2 Akbar Travels Blue Ribbon) -->
-                    <div style="background: #0284c7; color: #ffffff; padding: 9px 18px; border-radius: 6px; font-size: 12px; font-weight: 700; text-align: center; margin: 12px 0; display: flex; align-items: center; justify-content: center; gap: 8px;">
-                        <i class="fa-solid fa-plane-circle-exclamation" style="font-size: 13px;"></i>
-                        <span>Change planes at ${viaCity} [${viaCity} | IN | India (${viaCode})]. Connecting Time: 02h:15m</span>
-                    </div>
-
-                    <!-- Leg 2 -->
-                    <div class="f-leg-card" style="padding: 10px 0;">
-                        <div class="f-leg-airline">
-                            <img src="${f.AirlineLogo}" alt="logo" onerror="this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(f.AirlineName)}&background=0d3470&color=fff';" style="width: 38px; height: 38px; object-fit: contain;">
-                            <div class="f-leg-airline-name">
-                                <strong>${f.AirlineName}</strong>
-                                <span>${f.FlightNumber}</span>
-                            </div>
-                        </div>
-                        <div class="f-leg-point">
-                            <span class="f-point-time">17:05</span>
-                            <span class="f-point-date">${dateFormatted}</span>
-                            <span class="f-point-city">${viaCity} [${viaCode}]</span>
-                            <span class="f-point-airport">${viaAirport}</span>
-                        </div>
-                        <div class="f-leg-mid">
-                            <span class="f-leg-duration">1 Hr. 45 Min.</span>
-                            <div class="f-leg-flight-line"><i class="fa-solid fa-plane"></i></div>
-                        </div>
-                        <div class="f-leg-point">
-                            <span class="f-point-time">${f.ArrivalTime}</span>
-                            <span class="f-point-date">${dateFormatted}</span>
-                            <span class="f-point-city">${toCity} [${toCode}]</span>
-                            <span class="f-point-airport">${toAirport}</span>
-                            <span class="f-point-terminal">${arrTerminal}</span>
+                            <span class="f-point-time">${escRt(f.ArrivalTime)}</span>
+                            <span class="f-point-date">${escRt(fmtRtDate(arrDateStr))}</span>
+                            <span class="f-point-city">${escRt(toCity)} [${escRt(toCode)}]</span>
+                            <span class="f-point-airport">${escRt(toAirport)}</span>
+                            ${arrTerminal ? `<span class="f-point-terminal">${escRt(arrTerminal)}</span>` : ''}
                         </div>
                     </div>`;
                 }

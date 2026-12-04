@@ -61,14 +61,16 @@ class Franchise extends CI_Controller {
             $depAirport = strtoupper(trim((string)($f['from_code'] ?? ($f['From'] ?? $origAirport))));
             $arrAirport = strtoupper(trim((string)($f['to_code'] ?? ($f['To'] ?? $destAirport))));
             
-            // Format times to HH:MM
-            $depTimeRaw = trim((string)($f['departure_time'] ?? '06:00'));
+            $depTimeRaw = trim((string)($f['departure_time'] ?? ''));
             $depTime = (strpos($depTimeRaw, ' ') !== false) ? date('H:i', strtotime($depTimeRaw)) : substr($depTimeRaw, 0, 5);
-            $arrTimeRaw = trim((string)($f['arrival_time'] ?? '08:15'));
+            $arrTimeRaw = trim((string)($f['arrival_time'] ?? ''));
             $arrTime = (strpos($arrTimeRaw, ' ') !== false) ? date('H:i', strtotime($arrTimeRaw)) : substr($arrTimeRaw, 0, 5);
+            if ($depTime === '' || $arrTime === '') {
+                continue;
+            }
 
             // Clean duration string: e.g. "02h 10m" -> "02h10m"
-            $durRaw = (string)($f['duration'] ?? '02h 15m');
+            $durRaw = (string)($f['duration'] ?? '');
             $durClean = strtolower(preg_replace('/[^a-z0-9]/', '', $durRaw));
 
             // The exact 7 fields Grouping Key per Benz Team specification:
@@ -114,8 +116,17 @@ class Franchise extends CI_Controller {
                     'stops'              => (int)($f['stops'] ?? 0),
                     'stops_text'         => ((int)($f['stops'] ?? 0) > 0) ? ($f['stops'] . ' Stop') : 'Non stop',
                     'via'                => $f['via'] ?? '',
-                    'dep_terminal'       => !empty($f['departure_terminal']) ? ($depAirport . ', ' . $f['departure_terminal']) : ($depAirport . ', Terminal 2'),
-                    'arr_terminal'       => !empty($f['arrival_terminal']) ? ($arrAirport . ', ' . $f['arrival_terminal']) : ($arrAirport . ', Terminal 3'),
+                    'aircraft'           => $f['aircraft'] ?? '',
+                    'baggage'            => $f['baggage'] ?? '',
+                    'cabin_baggage'      => $f['cabin_baggage'] ?? '7 Kg',
+                    'segments'           => $f['segments'] ?? array(),
+                    'connections'        => $f['connections'] ?? array(),
+                    'arrival_date_raw'   => $f['arrival_date'] ?? '',
+                    'departure_date_raw' => $f['departure_date'] ?? $travelDate,
+                    'dep_terminal'       => !empty($f['departure_terminal']) ? ($depAirport . ', ' . $f['departure_terminal']) : $depAirport,
+                    'arr_terminal'       => !empty($f['arrival_terminal']) ? ($arrAirport . ', ' . $f['arrival_terminal']) : $arrAirport,
+                    'departure_terminal' => $f['departure_terminal'] ?? '',
+                    'arrival_terminal'   => $f['arrival_terminal'] ?? '',
                     'fares'              => array(),
                     'min_price'          => PHP_FLOAT_MAX,
                     'min_net_fare'       => PHP_FLOAT_MAX,
@@ -610,8 +621,11 @@ class Franchise extends CI_Controller {
             $defaultLogo = isset($airlineMap[$code]) ? $airlineMap[$code]['logo'] : $fallbackMeta['logo'];
             $defaultName = isset($airlineMap[$code]) ? $airlineMap[$code]['name'] : $fallbackMeta['name'];
 
-            $depTime = $item['departure_time'] ?? ($item['DepartureTime'] ?? '06:00');
-            $arrTime = $item['arrival_time'] ?? ($item['ArrivalTime'] ?? '08:15');
+            $depTime = $item['departure_time'] ?? ($item['DepartureTime'] ?? '');
+            $arrTime = $item['arrival_time'] ?? ($item['ArrivalTime'] ?? '');
+            if ($depTime === '' || $arrTime === '') {
+                continue;
+            }
             $grossPrice = 0.0;
             if (!empty($item['price']) && (float)$item['price'] > 0) {
                 $grossPrice = (float)$item['price'];
@@ -713,8 +727,12 @@ class Franchise extends CI_Controller {
                 'net_price'     => $netPrice,
                 'tax'           => $taxPrice,
                 'total_fare'    => $grossPrice,
-                'baggage'       => $item['baggage'] ?? '15 Kg',
-                'cabin_baggage' => '7 Kg',
+                'baggage'       => $item['baggage'] ?? '',
+                'cabin_baggage' => $item['cabin_baggage'] ?? '7 Kg',
+                'aircraft'      => $item['aircraft'] ?? '',
+                'segments'      => $item['segments'] ?? array(),
+                'connections'   => $item['connections'] ?? array(),
+                'arrival_date'  => $item['arrival_date'] ?? $depart,
                 'refundable'    => $isItemRef,
                 'Refundable'    => $isItemRef,
                 'hold'          => $isItemHold,
@@ -746,126 +764,7 @@ class Franchise extends CI_Controller {
             }
         }
 
-        // Resilient Fallback for smooth presentation if Benzy returns empty in test mode
-        if (empty($onwardFlights)) {
-            $mockDefaults = array(
-                // Air India AI-2986 multi-tier branded fares matching Akbar Travels Screenshot 1
-                array('code' => 'AI', 'fn' => '2986', 'dep' => '22:35', 'arr' => '00:45', 'dur' => '02h 10m', 'gross' => 7845, 'net' => 7724, 'stops' => 0, 'ref' => true, 'hold' => true, 'hold_info' => 'E|04:00|0.00|SE|EE', 'fbc' => 'SU1YXRII', 'baggage' => '15 Kg', 'fare_name' => 'ECO VALUE'),
-                array('code' => 'AI', 'fn' => '2986', 'dep' => '22:35', 'arr' => '00:45', 'dur' => '02h 10m', 'gross' => 8003, 'net' => 7882, 'stops' => 0, 'ref' => true, 'hold' => true, 'hold_info' => 'E|04:00|0.00|SE|EE', 'fbc' => 'SU1YXRII', 'baggage' => '15 Kg', 'fare_name' => 'SME FARE'),
-                array('code' => 'AI', 'fn' => '2986', 'dep' => '22:35', 'arr' => '00:45', 'dur' => '02h 10m', 'gross' => 8370, 'net' => 8249, 'stops' => 0, 'ref' => true, 'hold' => true, 'hold_info' => 'E|04:00|0.00|SE|EE', 'fbc' => 'SU1YWRI',  'baggage' => '20 Kg', 'fare_name' => 'ECO CLASSIC'),
-                array('code' => 'AI', 'fn' => '2986', 'dep' => '22:35', 'arr' => '00:45', 'dur' => '02h 10m', 'gross' => 9420, 'net' => 9299, 'stops' => 0, 'ref' => true, 'hold' => true, 'hold_info' => 'E|04:00|0.00|SE|EE', 'fbc' => 'SU1YFRII', 'baggage' => '25 Kg', 'fare_name' => 'ECO FLEX'),
-                array('code' => 'AI', 'fn' => '2986', 'dep' => '22:35', 'arr' => '00:45', 'dur' => '02h 10m', 'gross' => 10053, 'net' => 9901, 'stops' => 0, 'ref' => true, 'hold' => true, 'hold_info' => 'E|04:00|0.00|SE|EE', 'fbc' => 'EU5PWDRI', 'baggage' => '15 Kg', 'fare_name' => 'PREMIUM VALUE'),
-                array('code' => 'AI', 'fn' => '2986', 'dep' => '22:35', 'arr' => '00:45', 'dur' => '02h 10m', 'gross' => 11823, 'net' => 11665, 'stops' => 0, 'ref' => true, 'hold' => true, 'hold_info' => 'E|04:00|0.00|SE|EE', 'fbc' => 'EU5PFDRI', 'baggage' => '25 Kg', 'fare_name' => 'PREMIUM FLEX'),
-
-                // Air India AI-2576 & AI-2556 matching Screenshot 2
-                array('code' => 'AI', 'fn' => '2576', 'dep' => '21:30', 'arr' => '23:45', 'dur' => '02h 15m', 'gross' => 7988, 'net' => 6790, 'stops' => 0, 'ref' => true, 'hold' => true, 'hold_info' => 'E|04:00|0.00|SE|EE', 'fbc' => 'EOWIN', 'baggage' => '15 Kg', 'fare_name' => 'ECO VALUE'),
-                array('code' => 'AI', 'fn' => '2556', 'dep' => '23:55', 'arr' => '02:15', 'dur' => '02h 20m', 'gross' => 7988, 'net' => 6790, 'stops' => 0, 'ref' => true, 'hold' => true, 'hold_info' => 'E|04:00|0.00|SE|EE', 'fbc' => 'EOWIN', 'baggage' => '15 Kg', 'fare_name' => 'ECO VALUE'),
-
-                // IndiGo 6E-301 with Eco Saver & Corporate Fare
-                array('code' => '6E', 'fn' => '301',  'dep' => '07:00', 'arr' => '09:10', 'dur' => '02h 10m', 'gross' => 7266, 'net' => 6966, 'stops' => 0, 'ref' => false, 'hold' => true, 'hold_info' => 'E|02:00|0.00|SE|EE', 'fbc' => 'SAVER', 'baggage' => '15 Kg', 'fare_name' => 'ECO VALUE'),
-                array('code' => '6E', 'fn' => '301',  'dep' => '07:00', 'arr' => '09:10', 'dur' => '02h 10m', 'gross' => 7750, 'net' => 7420, 'stops' => 0, 'ref' => true,  'hold' => true, 'hold_info' => 'E|02:00|0.00|SE|EE', 'fbc' => 'SME',   'baggage' => '15 Kg', 'fare_name' => 'SME FARE'),
-                array('code' => '6E', 'fn' => '301',  'dep' => '07:00', 'arr' => '09:10', 'dur' => '02h 10m', 'gross' => 8490, 'net' => 8150, 'stops' => 0, 'ref' => true,  'hold' => true, 'hold_info' => 'E|02:00|0.00|SE|EE', 'fbc' => 'FLEX',  'baggage' => '20 Kg', 'fare_name' => 'ECO FLEX'),
-
-                // Other airlines
-                array('code' => 'SG', 'fn' => '162',  'dep' => '13:15', 'arr' => '15:30', 'dur' => '02h 15m', 'gross' => 7016, 'net' => 6650, 'stops' => 0, 'ref' => false, 'hold' => false, 'hold_info' => '', 'fbc' => 'SAVER', 'baggage' => '15 Kg', 'fare_name' => 'ECO VALUE'),
-                array('code' => 'QP', 'fn' => '1120', 'dep' => '18:40', 'arr' => '20:55', 'dur' => '02h 15m', 'gross' => 7518, 'net' => 7150, 'stops' => 0, 'ref' => false, 'hold' => false, 'hold_info' => '', 'fbc' => 'SAVER', 'baggage' => '15 Kg', 'fare_name' => 'ECO VALUE'),
-                array('code' => 'I5', 'fn' => '741',  'dep' => '21:15', 'arr' => '23:30', 'dur' => '02h 15m', 'gross' => 8355, 'net' => 7980, 'stops' => 0, 'ref' => false, 'hold' => false, 'hold_info' => '', 'fbc' => 'SAVER', 'baggage' => '15 Kg', 'fare_name' => 'ECO VALUE')
-            );
-            foreach ($mockDefaults as $mIdx => $m) {
-                $c = $m['code'];
-                $onwardFlights[] = array(
-                    'id'            => 'FL_' . $c . '_' . $m['fn'] . '_' . ($mIdx + 1),
-                    'ResultID'      => !empty($tui) ? $tui : ('FL_' . ($mIdx + 101)),
-                    'airline'       => $airlineMap[$c]['name'] ?? ($c . ' Airlines'),
-                    'airline_name'  => $airlineMap[$c]['name'] ?? ($c . ' Airlines'),
-                    'airline_code'  => $c,
-                    'airline_logo'  => $airlineMap[$c]['logo'],
-                    'flight_number' => $c . '-' . $m['fn'],
-                    'origin'        => $origin,
-                    'destination'   => $dest,
-                    'from_code'     => $origin,
-                    'to_code'       => $dest,
-                    'departure'     => $depart . ' ' . $m['dep'] . ':00',
-                    'departure_time'=> $m['dep'],
-                    'arrival'       => $depart . ' ' . $m['arr'] . ':00',
-                    'arrival_time'  => $m['arr'],
-                    'duration'      => $m['dur'],
-                    'stops'         => $m['stops'],
-                    'stops_text'    => $m['stops'] > 0 ? ($m['stops'] . ' Stop') : 'Non-stop',
-                    'price'         => $m['gross'],
-                    'base_fare'     => $m['net'],
-                    'net_fare'      => $m['net'],
-                    'net_price'     => $m['net'],
-                    'tax'           => max(0, $m['gross'] - $m['net']),
-                    'total_fare'    => $m['gross'],
-                    'baggage'       => $m['baggage'] ?? '15 Kg',
-                    'cabin_baggage' => '7 Kg',
-                    'refundable'    => !empty($m['ref']),
-                    'Refundable'    => !empty($m['ref']),
-                    'hold'          => !empty($m['hold']),
-                    'Hold'          => !empty($m['hold']),
-                    'hold_info'     => $m['hold_info'] ?? '',
-                    'HoldInfo'      => $m['hold_info'] ?? '',
-                    'return_identifier' => 0,
-                    'mac'           => $c,
-                    'MAC'           => $c,
-                    'fare_name'     => $m['fare_name'] ?? 'ECO VALUE',
-                    'fbc'           => $m['fbc'] ?? 'SAVER',
-                    'flight_index'  => $c . '|' . ($mIdx + 1)
-                );
-            }
-        }
-
-        if ($is_roundtrip && empty($inboundFlights)) {
-            $mockRetDefaults = array(
-                array('code' => '6E', 'fn' => '2135', 'dep' => '15:30', 'arr' => '17:45', 'dur' => '02h 15m', 'gross' => 5150, 'net' => 4300, 'stops' => 0, 'ref' => false, 'hold' => true, 'hold_info' => 'E|02:00|0.00|SE|EE'),
-                array('code' => 'SG', 'fn' => '163',  'dep' => '17:45', 'arr' => '20:00', 'dur' => '02h 15m', 'gross' => 4999, 'net' => 4150, 'stops' => 0, 'ref' => false, 'hold' => false, 'hold_info' => ''),
-                array('code' => 'AI', 'fn' => '806',  'dep' => '19:15', 'arr' => '21:30', 'dur' => '02h 15m', 'gross' => 5450, 'net' => 4600, 'stops' => 0, 'ref' => true, 'hold' => true, 'hold_info' => 'E|04:00|0.00|SE|EE'),
-                array('code' => 'QP', 'fn' => '1312', 'dep' => '21:30', 'arr' => '23:45', 'dur' => '02h 15m', 'gross' => 4850, 'net' => 4000, 'stops' => 0, 'ref' => false, 'hold' => false, 'hold_info' => ''),
-                array('code' => 'UK', 'fn' => '946',  'dep' => '22:45', 'arr' => '01:00', 'dur' => '02h 15m', 'gross' => 5800, 'net' => 4950, 'stops' => 0, 'ref' => true, 'hold' => false, 'hold_info' => '')
-            );
-            foreach ($mockRetDefaults as $rIdx => $rm) {
-                $rc = $rm['code'];
-                $inboundFlights[] = array(
-                    'id'            => 'FL_RET_' . $rc . '_' . $rm['fn'],
-                    'ResultID'      => !empty($tui) ? $tui : ('FL_RET_' . ($rIdx + 101)),
-                    'airline'       => $airlineMap[$rc]['name'] ?? ($rc . ' Airlines'),
-                    'airline_name'  => $airlineMap[$rc]['name'] ?? ($rc . ' Airlines'),
-                    'airline_code'  => $rc,
-                    'airline_logo'  => $airlineMap[$rc]['logo'],
-                    'flight_number' => $rc . '-' . $rm['fn'],
-                    'origin'        => $dest,
-                    'destination'   => $origin,
-                    'from_code'     => $dest,
-                    'to_code'       => $origin,
-                    'departure'     => $return . ' ' . $rm['dep'] . ':00',
-                    'departure_time'=> $rm['dep'],
-                    'arrival'       => $return . ' ' . $rm['arr'] . ':00',
-                    'arrival_time'  => $rm['arr'],
-                    'duration'      => $rm['dur'],
-                    'stops'         => $rm['stops'],
-                    'stops_text'    => $rm['stops'] > 0 ? ($rm['stops'] . ' Stop') : 'Non-stop',
-                    'price'         => $rm['gross'],
-                    'base_fare'     => $rm['net'],
-                    'net_fare'      => $rm['net'],
-                    'net_price'     => $rm['net'],
-                    'tax'           => max(0, $rm['gross'] - $rm['net']),
-                    'total_fare'    => $rm['gross'],
-                    'baggage'       => '15 Kg',
-                    'cabin_baggage' => '7 Kg',
-                    'refundable'    => !empty($rm['ref']),
-                    'Refundable'    => !empty($rm['ref']),
-                    'hold'          => !empty($rm['hold']),
-                    'Hold'          => !empty($rm['hold']),
-                    'hold_info'     => $rm['hold_info'] ?? '',
-                    'HoldInfo'      => $rm['hold_info'] ?? '',
-                    'return_identifier' => 1,
-                    'mac'           => $rc,
-                    'MAC'           => $rc,
-                    'flight_index'  => $rc . '|' . ($rIdx + 1)
-                );
-            }
-        }
+        // Live Benzy API flights only — never inject mock defaults when API returns empty
 
         // Apply Flight Grouping according to Benz API specification:
         // "Flight grouping: MAC, flight number, departure airport, arrival airport, departure time, arrival time, and duration"
@@ -1271,31 +1170,33 @@ class Franchise extends CI_Controller {
         if (empty($return_airline_code)) $return_airline_code = '6E';
         $return_index   = $this->input->post('return_flight_index') ?: ($return_airline_code . '|1');
 
-        // Fetch revalidated flight data using Benzy API (SmartPricer & GetSPricer)
+        // Fetch revalidated flight data using Benzy API (SmartPricer -> GetSPricer -> FlightInfo fallback)
         $search_tui = $tui;
         $spOnwardHint = $onward_sp_amount > 0 ? $onward_sp_amount : $price;
         $spReturnHint = $return_sp_amount > 0 ? $return_sp_amount : $return_price;
         $spTripTypeOverride = ($is_roundtrip && $search_fare_type === 'RS') ? 'RS' : '';
-        $spRes = @$this->benzyflightapi->smartPricer($tui, $spOnwardHint, $onward_index, $is_roundtrip, $from_code_post, $to_code_post, $spReturnHint, $return_index, false, array(), $spTripTypeOverride, $return_tui);
-        
-        $flightDetails = null;
-        if (!empty($spRes) && (empty($spRes['Code']) || in_array((string)$spRes['Code'], array('200', '1500'), true)) && !empty($spRes['Trips'])) {
-            if (!empty($spRes['TUI'])) {
-                $tui = $spRes['TUI'];
-            }
-            $flightDetails = $this->benzyflightapi->getSPricer($tui, $price, $from_code_post, $to_code_post, $is_roundtrip, $adults, $children, $infants);
-        }
-
-        if (empty($flightDetails) || empty($flightDetails['from_code'])) {
-            $flightDetails = $this->benzyflightapi->parseSingleFlightReview($spRes, $tui);
-        }
-        if (!empty($flightDetails['tui'])) {
-            $tui = $flightDetails['tui'];
-        } elseif (!empty($flightDetails['TUI'])) {
-            $tui = $flightDetails['TUI'];
+        $liveReview = $this->benzyflightapi->resolveLiveFlightReview(
+            $tui, $search_tui, $spOnwardHint, $onward_index, $is_roundtrip,
+            $from_code_post, $to_code_post, $spReturnHint, $return_index,
+            false, array(), $spTripTypeOverride, $return_tui,
+            $adults, $children, $infants, $price
+        );
+        $flightDetails = $liveReview['flight_details'];
+        $spRes         = $liveReview['sp_res'];
+        if (!empty($liveReview['tui'])) {
+            $tui = $liveReview['tui'];
         }
         if (empty($flightDetails) || !is_array($flightDetails)) {
-            $flightDetails = $this->benzyflightapi->getMockReviewDetails($tui, $price);
+            $flightDetails = array(
+                'is_simulated' => true,
+                'tui'          => $tui,
+                'price'        => $price,
+                'from_code'    => $from_code_post,
+                'to_code'      => $to_code_post,
+                'aircraft'     => '',
+                'segments'     => array(),
+                'layovers'     => array(),
+            );
         }
 
         // Airport names & terminals map
@@ -1326,11 +1227,42 @@ class Franchise extends CI_Controller {
         if ($this->input->post('departure_time')) $flightDetails['departure_time'] = $this->input->post('departure_time');
         if ($this->input->post('arrival_time')) $flightDetails['arrival_time'] = $this->input->post('arrival_time');
         if ($this->input->post('departure_date')) $flightDetails['departure_date'] = $this->input->post('departure_date');
-        elseif (!empty($departure_date_post)) $flightDetails['departure_date'] = $departure_date_post;
-        if ($this->input->post('duration')) $flightDetails['duration'] = $this->input->post('duration');
-        if ($this->input->post('stops') !== null && $this->input->post('stops') !== '') $flightDetails['stops'] = (int)$this->input->post('stops');
+        elseif (!empty($departure_date_post) && empty($flightDetails['departure_date'])) $flightDetails['departure_date'] = $departure_date_post;
+        if ($this->input->post('arrival_date') && empty($flightDetails['arrival_date'])) $flightDetails['arrival_date'] = $this->input->post('arrival_date');
+        if ($this->input->post('duration') && (empty($flightDetails['duration']) || !empty($flightDetails['is_simulated']))) $flightDetails['duration'] = $this->input->post('duration');
+        if ($this->input->post('stops') !== null && $this->input->post('stops') !== '' && (!isset($flightDetails['stops']) || !empty($flightDetails['is_simulated']))) $flightDetails['stops'] = (int)$this->input->post('stops');
         if (!isset($flightDetails['stops'])) $flightDetails['stops'] = 0;
-        $flightDetails['via'] = $this->input->post('via') ?: ($flightDetails['stops'] > 0 ? 'HYD' : '');
+        $flightDetails['via'] = $this->input->post('via') ?: ($flightDetails['via'] ?? '');
+        if (empty($flightDetails['aircraft']) && $this->input->post('aircraft')) {
+            $flightDetails['aircraft'] = $this->benzyflightapi->formatEquipmentName('', $this->input->post('aircraft'));
+        }
+        if (empty($flightDetails['checkin_baggage']) && $this->input->post('baggage')) {
+            $flightDetails['checkin_baggage'] = $this->benzyflightapi->formatBaggageLabel($this->input->post('baggage'), 'Adult - ', '');
+            $flightDetails['baggage'] = $this->input->post('baggage');
+        }
+        if (empty($flightDetails['segments']) && $this->input->post('segments')) {
+            $decodedSegs = json_decode($this->input->post('segments'), true);
+            $decodedConns = $this->input->post('connections') ? json_decode($this->input->post('connections'), true) : array();
+            if (is_array($decodedSegs) && !empty($decodedSegs)) {
+                $flightDetails['segments'] = $decodedSegs;
+                if (is_array($decodedConns)) $flightDetails['connections'] = $decodedConns;
+                $resolvedOnw = $this->benzyflightapi->resolveFlightDisplaySegments($flightDetails);
+                if (!empty($resolvedOnw['segments'])) {
+                    $flightDetails['segments'] = $resolvedOnw['segments'];
+                    $flightDetails['layovers'] = $resolvedOnw['layovers'];
+                    if (empty($flightDetails['aircraft']) && !empty($resolvedOnw['segments'][0]['aircraft'])) {
+                        $flightDetails['aircraft'] = $resolvedOnw['segments'][0]['aircraft'];
+                    }
+                    if (empty($flightDetails['from_terminal']) && !empty($resolvedOnw['segments'][0]['from_terminal'])) {
+                        $flightDetails['from_terminal'] = $resolvedOnw['segments'][0]['from_terminal'];
+                    }
+                    $lastOnwSeg = end($resolvedOnw['segments']);
+                    if (empty($flightDetails['to_terminal']) && !empty($lastOnwSeg['to_terminal'])) {
+                        $flightDetails['to_terminal'] = $lastOnwSeg['to_terminal'];
+                    }
+                }
+            }
+        }
 
         // Refundable / Non-Refundable selection (preserve choice from flight search card)
         if ($this->input->post('refundable') !== null && $this->input->post('refundable') !== '') {
@@ -1368,25 +1300,70 @@ class Franchise extends CI_Controller {
         $return_fare_type = $this->input->post('return_fare_type') ?: 'Retail';
         $flightDetails['fare_type'] = $onward_fare_type;
 
-        // Return flight details
+        // Return flight details (hydrating from live return_trip + POST segments/baggage)
         $returnFlight = null;
         if ($is_roundtrip || $this->input->post('return_flight_number')) {
-            $returnStops = (int)($this->input->post('return_stops') ?: 0);
+            $retTripLive = (!empty($flightDetails['return_trip']) && is_array($flightDetails['return_trip'])) ? $flightDetails['return_trip'] : array();
+            $returnStops = isset($retTripLive['stops']) && empty($flightDetails['is_simulated']) ? (int)$retTripLive['stops'] : (int)($this->input->post('return_stops') ?: 0);
+            $retFromCode = strtoupper($this->input->post('return_from_code') ?: (!empty($retTripLive['from_code']) ? $retTripLive['from_code'] : ($flightDetails['to_code'] ?? '')));
+            $retToCode   = strtoupper($this->input->post('return_to_code') ?: (!empty($retTripLive['to_code']) ? $retTripLive['to_code'] : ($flightDetails['from_code'] ?? '')));
+            $retFromMeta = $this->benzyflightapi->getAirportMeta($retFromCode, $retTripLive['from_airport'] ?? '');
+            $retToMeta   = $this->benzyflightapi->getAirportMeta($retToCode, $retTripLive['to_airport'] ?? '');
+            $retBagPost  = $this->input->post('return_baggage') ?: $this->input->post('baggage');
+            $retCheckin  = !empty($retTripLive['checkin_baggage']) ? $retTripLive['checkin_baggage'] : ($retBagPost ? $this->benzyflightapi->formatBaggageLabel($retBagPost, 'Adult - ', '') : '');
+            $retCabin    = !empty($retTripLive['cabin_baggage']) ? $retTripLive['cabin_baggage'] : 'Adult - 7 Kg';
+
             $returnFlight = array(
-                'airline_name'   => $this->input->post('return_airline_name') ?: 'IndiGo',
-                'airline_logo'   => $this->input->post('return_airline_logo') ?: 'https://imgak.mmtcdn.com/flights/assets/media/dt/common/icons/6E.png',
-                'flight_number'  => $this->input->post('return_flight_number') ?: '6E-102',
-                'from_code'      => strtoupper($this->input->post('return_from_code') ?: ($flightDetails['to_code'] ?? 'BOM')),
-                'to_code'        => strtoupper($this->input->post('return_to_code') ?: ($flightDetails['from_code'] ?? 'DEL')),
-                'departure_time' => $this->input->post('return_departure_time') ?: '18:00',
-                'arrival_time'   => $this->input->post('return_arrival_time') ?: '20:15',
-                'departure_date' => $return_date_post ?: ($this->input->post('return_departure_date') ?: date('Y-m-d', strtotime('+7 days'))),
-                'duration'       => $this->input->post('return_duration') ?: '02h 15m',
-                'stops'          => $returnStops,
-                'via'            => $this->input->post('return_via') ?: ($returnStops > 0 ? 'HYD' : ''),
-                'price'          => (float)($this->input->post('return_price') ?: 5150),
-                'fare_type'      => $return_fare_type
+                'airline_code'    => !empty($retTripLive['airline_code']) ? $retTripLive['airline_code'] : $return_airline_code,
+                'airline_name'    => $this->input->post('return_airline_name') ?: (!empty($retTripLive['airline_name']) ? $retTripLive['airline_name'] : ''),
+                'airline_logo'    => $this->input->post('return_airline_logo') ?: (!empty($retTripLive['airline_logo']) ? $retTripLive['airline_logo'] : ''),
+                'flight_number'   => $this->input->post('return_flight_number') ?: (!empty($retTripLive['flight_number']) ? $retTripLive['flight_number'] : ''),
+                'from_code'       => $retFromCode,
+                'to_code'         => $retToCode,
+                'from_airport'    => $retFromMeta['airport_name'],
+                'to_airport'      => $retToMeta['airport_name'],
+                'from_terminal'   => !empty($retTripLive['from_terminal']) ? $retTripLive['from_terminal'] : $this->benzyflightapi->normalizeTerminalDisplay($this->input->post('return_departure_terminal') ?: ''),
+                'to_terminal'     => !empty($retTripLive['to_terminal']) ? $retTripLive['to_terminal'] : $this->benzyflightapi->normalizeTerminalDisplay($this->input->post('return_arrival_terminal') ?: ''),
+                'departure_time'  => (!empty($retTripLive['departure_time']) && empty($flightDetails['is_simulated'])) ? $retTripLive['departure_time'] : ($this->input->post('return_departure_time') ?: ''),
+                'arrival_time'    => (!empty($retTripLive['arrival_time']) && empty($flightDetails['is_simulated'])) ? $retTripLive['arrival_time'] : ($this->input->post('return_arrival_time') ?: ''),
+                'departure_date'  => (!empty($retTripLive['departure_date']) && empty($flightDetails['is_simulated'])) ? $retTripLive['departure_date'] : ($return_date_post ?: ($this->input->post('return_departure_date') ?: '')),
+                'arrival_date'    => (!empty($retTripLive['arrival_date']) && empty($flightDetails['is_simulated'])) ? $retTripLive['arrival_date'] : ($this->input->post('return_arrival_date') ?: ''),
+                'duration'        => (!empty($retTripLive['duration']) && empty($flightDetails['is_simulated'])) ? $retTripLive['duration'] : ($this->input->post('return_duration') ?: ''),
+                'stops'           => $returnStops,
+                'via'             => $this->input->post('return_via') ?: ($retTripLive['via'] ?? ''),
+                'aircraft'        => !empty($retTripLive['aircraft']) ? $retTripLive['aircraft'] : ($this->input->post('return_aircraft') ? $this->benzyflightapi->formatEquipmentName('', $this->input->post('return_aircraft')) : ''),
+                'checkin_baggage' => $retCheckin,
+                'cabin_baggage'   => $retCabin,
+                'baggage'         => $retTripLive['baggage'] ?? ($retBagPost ?: ''),
+                'segments'        => !empty($retTripLive['segments']) ? $retTripLive['segments'] : array(),
+                'layovers'        => !empty($retTripLive['layovers']) ? $retTripLive['layovers'] : array(),
+                'connections'     => !empty($retTripLive['connections']) ? $retTripLive['connections'] : array(),
+                'price'           => (float)($this->input->post('return_price') ?: (!empty($retTripLive['gross']) ? $retTripLive['gross'] : 0)),
+                'fare_type'       => $return_fare_type
             );
+            if (empty($returnFlight['segments']) && $this->input->post('return_segments')) {
+                $decRetSegs = json_decode($this->input->post('return_segments'), true);
+                $decRetConns = $this->input->post('return_connections') ? json_decode($this->input->post('return_connections'), true) : array();
+                if (is_array($decRetSegs) && !empty($decRetSegs)) {
+                    $returnFlight['segments'] = $decRetSegs;
+                    if (is_array($decRetConns)) $returnFlight['connections'] = $decRetConns;
+                    $resolvedRet = $this->benzyflightapi->resolveFlightDisplaySegments($returnFlight);
+                    if (!empty($resolvedRet['segments'])) {
+                        $returnFlight['segments'] = $resolvedRet['segments'];
+                        $returnFlight['layovers'] = $resolvedRet['layovers'];
+                        if (empty($returnFlight['aircraft']) && !empty($resolvedRet['segments'][0]['aircraft'])) {
+                            $returnFlight['aircraft'] = $resolvedRet['segments'][0]['aircraft'];
+                        }
+                        if (empty($returnFlight['from_terminal']) && !empty($resolvedRet['segments'][0]['from_terminal'])) {
+                            $returnFlight['from_terminal'] = $resolvedRet['segments'][0]['from_terminal'];
+                        }
+                        $lastRetSeg = end($resolvedRet['segments']);
+                        if (empty($returnFlight['to_terminal']) && !empty($lastRetSeg['to_terminal'])) {
+                            $returnFlight['to_terminal'] = $lastRetSeg['to_terminal'];
+                        }
+                    }
+                }
+            }
             $retRef = $this->input->post('return_refundable');
             if ($retRef !== null && $retRef !== '') {
                 $returnFlight['refundable'] = ($retRef === '1' || $retRef === 1 || $retRef === true || $retRef === 'true' || strtolower((string)$retRef) === 'yes');
@@ -1402,11 +1379,6 @@ class Franchise extends CI_Controller {
                 $returnFlight['hold'] = !empty($flightDetails['hold']);
             }
             $returnFlight['hold_info'] = $this->input->post('return_hold_info') ?: ($flightDetails['hold_info'] ?? '');
-
-            $returnFlight['from_airport'] = $airportNames[$returnFlight['from_code']]['name'] ?? ($returnFlight['from_code'] . ' Airport');
-            $returnFlight['from_terminal'] = $airportNames[$returnFlight['from_code']]['terminal'] ?? 'Terminal 1';
-            $returnFlight['to_airport'] = $airportNames[$returnFlight['to_code']]['name'] ?? ($returnFlight['to_code'] . ' Airport');
-            $returnFlight['to_terminal'] = $airportNames[$returnFlight['to_code']]['terminal'] ?? 'Terminal 2';
         }
 
         $fromCode = $flightDetails['from_code'] ?? 'DEL';
@@ -1426,10 +1398,20 @@ class Franchise extends CI_Controller {
             || (!in_array(strtoupper($fromCode), $domesticAirports) || !in_array(strtoupper($toCode), $domesticAirports));
 
         $data['is_international'] = $is_international;
-        $flightDetails['from_airport'] = $airportNames[$fromCode]['name'] ?? ($fromCode . ' International Airport');
-        $flightDetails['from_terminal'] = $airportNames[$fromCode]['terminal'] ?? 'Terminal 2';
-        $flightDetails['to_airport'] = $airportNames[$toCode]['name'] ?? ($toCode . ' International Airport');
-        $flightDetails['to_terminal'] = $airportNames[$toCode]['terminal'] ?? 'Terminal 1';
+        $fromMeta = $this->benzyflightapi->getAirportMeta($fromCode, $flightDetails['from_airport'] ?? '');
+        $toMeta   = $this->benzyflightapi->getAirportMeta($toCode, $flightDetails['to_airport'] ?? '');
+        if (empty($flightDetails['from_airport'])) {
+            $flightDetails['from_airport'] = $fromMeta['airport_name'];
+        }
+        if (empty($flightDetails['from_terminal']) && $this->input->post('departure_terminal')) {
+            $flightDetails['from_terminal'] = $this->benzyflightapi->normalizeTerminalDisplay($this->input->post('departure_terminal'));
+        }
+        if (empty($flightDetails['to_airport'])) {
+            $flightDetails['to_airport'] = $toMeta['airport_name'];
+        }
+        if (empty($flightDetails['to_terminal']) && $this->input->post('arrival_terminal')) {
+            $flightDetails['to_terminal'] = $this->benzyflightapi->normalizeTerminalDisplay($this->input->post('arrival_terminal'));
+        }
 
         $total_travelers = max(1, (int)$adults + (int)$children + (int)$infants);
         $pax_multiplier = $adults + $children + (0.5 * $infants);
@@ -1559,8 +1541,15 @@ class Franchise extends CI_Controller {
         // Fetch Fare Rules (Cancellation & Date change policy)
         $fareRules = $this->benzyflightapi->getFareRule($tui, $price, $onward_index, $fromCode, $toCode, $search_tui);
 
-        // Fetch SSR options (Baggage, Meals, Seats)
+        // Fetch SSR options (Baggage, Meals, Seats) and hydrate live free check-in baggage
         $ssrOptions = $this->benzyflightapi->getSSR($tui, $fromCode, $toCode, $airline_code, $flight_number, $search_tui, $onward_index);
+        $flightDetails = $this->benzyflightapi->applyFreeSsrBaggage($flightDetails, $ssrOptions, 1);
+        if (!empty($returnFlight)) {
+            $returnFlight = $this->benzyflightapi->applyFreeSsrBaggage($returnFlight, $ssrOptions, 2);
+            if (empty($returnFlight['checkin_baggage']) && !empty($flightDetails['checkin_baggage']) && !empty($has_combined_rt_quote)) {
+                $returnFlight['checkin_baggage'] = $flightDetails['checkin_baggage'];
+            }
+        }
 
         // Parse cancellation & date change rules for view tables
         $cancellationRules = array();
@@ -1601,12 +1590,13 @@ class Franchise extends CI_Controller {
 
         $tierPaxDivisor    = max(1, $total_travelers);
         $onwardAirlineCode = $flightDetails['airline_code'] ?? $airline_code;
+        $liveBaseRatio     = ($final_flight_price > 0 && $final_base_fare > 0) ? ($final_base_fare / $final_flight_price) : 0.788;
         if ($is_roundtrip && !empty($returnFlight)) {
             $onwardGrossVal  = !empty($flightDetails['onward_gross']) ? (float)$flightDetails['onward_gross'] : (float)($search_onward_price ?: ($price ?: 5150));
-            $onwardTotalBase = !empty($flightDetails['onward_base_fare']) ? (float)$flightDetails['onward_base_fare'] : round($onwardGrossVal * 0.788);
+            $onwardTotalBase = !empty($flightDetails['onward_base_fare']) ? (float)$flightDetails['onward_base_fare'] : round($onwardGrossVal * $liveBaseRatio);
             $onwardTotalTax  = (isset($flightDetails['onward_taxes']) && $flightDetails['onward_taxes'] !== '') ? (float)$flightDetails['onward_taxes'] : max(0, $onwardGrossVal - $onwardTotalBase);
         } else {
-            $onwardTotalBase = (float)($flightDetails['base_fare'] ?? round($price * 0.788));
+            $onwardTotalBase = (float)($flightDetails['base_fare'] ?? round($price * $liveBaseRatio));
             $onwardTotalTax  = (float)($flightDetails['taxes'] ?? max(0, $price - $onwardTotalBase));
         }
         $onwardBasePrice   = round($onwardTotalBase / $tierPaxDivisor);
@@ -1623,7 +1613,7 @@ class Franchise extends CI_Controller {
             $returnAirlineCode = $returnFlight['airline_code'] ?? (!empty($returnFlight['flight_number']) ? explode('-', $returnFlight['flight_number'])[0] : '6E');
             $retTripData       = (!empty($flightDetails['return_trip']) && is_array($flightDetails['return_trip'])) ? $flightDetails['return_trip'] : array();
             $returnPriceVal    = !empty($retTripData['gross']) ? (float)$retTripData['gross'] : (!empty($retTripData['gross_fare']) ? (float)$retTripData['gross_fare'] : (float)($returnFlight['price'] ?? 5150));
-            $returnTotalBase   = !empty($retTripData['base_fare']) ? (float)$retTripData['base_fare'] : round($returnPriceVal * 0.788);
+            $returnTotalBase   = !empty($retTripData['base_fare']) ? (float)$retTripData['base_fare'] : round($returnPriceVal * $liveBaseRatio);
             $returnTotalTax    = isset($retTripData['taxes']) ? (float)$retTripData['taxes'] : max(0, $returnPriceVal - $returnTotalBase);
             $returnBasePrice   = round($returnTotalBase / $tierPaxDivisor);
             $returnTaxPrice    = round($returnTotalTax / $tierPaxDivisor);
@@ -1877,9 +1867,6 @@ class Franchise extends CI_Controller {
         $duration       = $this->input->post('duration') ?: ($postData['duration'] ?? ($flight_info['duration'] ?? '04h 45m'));
         $stops          = (int)($this->input->post('stops') !== null ? $this->input->post('stops') : ($postData['stops'] ?? ($flight_info['stops'] ?? 1)));
         $via            = strtoupper($this->input->post('via') ?: ($postData['via'] ?? ($flight_info['via'] ?? '')));
-        if ($stops > 0 && empty($via) && $from_code === 'DEL' && $to_code === 'BOM') {
-            $via = 'GOX'; // Default connecting airport matching user screenshots
-        }
         $onwardTui      = $flight_info['tui'] ?? ($sessionBooking['search_tui'] ?? '');
         $onwardAirline  = $this->benzyflightapi->extractAirlineCode($flight_number, $airline_name);
 
@@ -1928,199 +1915,39 @@ class Franchise extends CI_Controller {
             'KUL' => array('city' => 'Kuala Lumpur', 'name' => 'Kuala Lumpur Intl Airport')
         );
 
-        // Resolve Onward Segments (Connecting vs Non-Stop)
-        $onwardSegments = array();
-        if ($stops > 0) {
-            $viaCode = !empty($via) ? $via : 'GOX';
-            if ($viaCode === $from_code || $viaCode === $to_code) {
-                $viaCode = ($from_code === 'HYD' || $to_code === 'HYD') ? 'BHO' : 'HYD';
-            }
+        // Resolve Onward & Return Segments strictly from real Benzy segment data (no synthetic +18 or 12:48/14:14 times)
+        $onwardFlightForAddons = array_merge($flight_info, array(
+            'airline_code'   => $onwardAirline,
+            'airline_name'   => $airline_name,
+            'flight_number'  => $flight_number,
+            'from_code'      => $from_code,
+            'to_code'        => $to_code,
+            'departure_date' => $departure_date,
+            'departure_time' => $departure_time,
+            'arrival_time'   => $arrival_time,
+            'duration'       => $duration,
+            'stops'          => $stops,
+            'via'            => $via,
+        ));
+        $onwardSegments = $this->benzyflightapi->buildAddonsSectorList($onwardFlightForAddons, 'onward', 1);
 
-            $leg1_fn = $this->input->post('leg1_flight_number') ?: ($postData['leg1_flight_number'] ?? $flight_number);
-            $leg2_fn = $this->input->post('leg2_flight_number') ?: ($postData['leg2_flight_number'] ?? '');
-            if (empty($leg2_fn)) {
-                if (preg_match('/^([A-Z0-9]{2})[-\s]?(\d+)$/i', trim($leg1_fn), $fnM)) {
-                    $leg2_fn = strtoupper($fnM[1]) . '-' . ((int)$fnM[2] + 18);
-                } else {
-                    $leg2_fn = 'SG-322';
-                }
-            }
-
-            $leg1_dep = $this->input->post('leg1_dep_time') ?: ($postData['leg1_dep_time'] ?? $departure_time);
-            $leg1_arr = $this->input->post('leg1_arr_time') ?: ($postData['leg1_arr_time'] ?? '12:48');
-            $leg1_dur = $this->input->post('leg1_duration') ?: ($postData['leg1_duration'] ?? '01h 48m');
-
-            $leg2_dep = $this->input->post('leg2_dep_time') ?: ($postData['leg2_dep_time'] ?? '14:14');
-            $leg2_arr = $this->input->post('leg2_arr_time') ?: ($postData['leg2_arr_time'] ?? $arrival_time);
-            $leg2_dur = $this->input->post('leg2_duration') ?: ($postData['leg2_duration'] ?? '01h 31m');
-
-            $onwardSegments[] = array(
-                'key'              => 'onward_0',
-                'journey_type'     => 'onward',
-                'segment_index'    => 0,
-                'fuid'             => 1,
-                'origin'           => $from_code,
-                'origin_city'      => $airportDb[$from_code]['city'] ?? $from_code,
-                'destination'      => $viaCode,
-                'destination_city' => $airportDb[$viaCode]['city'] ?? $viaCode,
-                'airline_code'     => $this->benzyflightapi->extractAirlineCode($leg1_fn, $airline_name),
-                'airline_name'     => $airline_name,
-                'flight_number'    => $leg1_fn,
-                'departure_date'   => $departure_date,
-                'departure_time'   => $leg1_dep,
-                'arrival_time'     => $leg1_arr,
-                'duration'         => $leg1_dur,
-                'stops'            => 1,
-                'stops_label'      => '1 Stop',
-                'date_label'       => date('D, d M y', strtotime($departure_date)),
-                'tab_label'        => $from_code . ' → ' . $viaCode,
-                'sub_banner_text'  => $airline_name . ' (' . $leg1_fn . ') • ' . $from_code . ' → ' . $viaCode . ' • Dep: ' . $leg1_dep . ' • Arr: ' . $leg1_arr
-            );
-
-            $onwardSegments[] = array(
-                'key'              => 'onward_1',
-                'journey_type'     => 'onward',
-                'segment_index'    => 1,
-                'fuid'             => 2,
-                'origin'           => $viaCode,
-                'origin_city'      => $airportDb[$viaCode]['city'] ?? $viaCode,
-                'destination'      => $to_code,
-                'destination_city' => $airportDb[$to_code]['city'] ?? $to_code,
-                'airline_code'     => $this->benzyflightapi->extractAirlineCode($leg2_fn, $airline_name),
-                'airline_name'     => $airline_name,
-                'flight_number'    => $leg2_fn,
-                'departure_date'   => $departure_date,
-                'departure_time'   => $leg2_dep,
-                'arrival_time'     => $leg2_arr,
-                'duration'         => $leg2_dur,
-                'stops'            => 1,
-                'stops_label'      => '1 Stop',
-                'date_label'       => date('D, d M y', strtotime($departure_date)),
-                'tab_label'        => $viaCode . ' → ' . $to_code,
-                'sub_banner_text'  => $airline_name . ' (' . $leg2_fn . ') • ' . $viaCode . ' → ' . $to_code . ' • Dep: ' . $leg2_dep . ' • Arr: ' . $leg2_arr
-            );
-        } else {
-            $onwardSegments[] = array(
-                'key'              => 'onward_0',
-                'journey_type'     => 'onward',
-                'segment_index'    => 0,
-                'fuid'             => 1,
-                'origin'           => $from_code,
-                'origin_city'      => $airportDb[$from_code]['city'] ?? $from_code,
-                'destination'      => $to_code,
-                'destination_city' => $airportDb[$to_code]['city'] ?? $to_code,
-                'airline_code'     => $onwardAirline,
-                'airline_name'     => $airline_name,
-                'flight_number'    => $flight_number,
-                'departure_date'   => $departure_date,
-                'departure_time'   => $departure_time,
-                'arrival_time'     => $arrival_time,
-                'duration'         => $duration,
-                'stops'            => 0,
-                'stops_label'      => 'Non Stop',
-                'date_label'       => date('D, d M y', strtotime($departure_date)),
-                'tab_label'        => $from_code . ' → ' . $to_code,
-                'sub_banner_text'  => $airline_name . ' (' . $flight_number . ') • ' . $from_code . ' → ' . $to_code . ' • Dep: ' . $departure_time . ' • Arr: ' . $arrival_time
-            );
-        }
-
-        // Resolve Return Segments (if roundtrip)
         $returnSegments = array();
         if ($is_roundtrip) {
             $retVia = strtoupper($this->input->post('return_via') ?: ($postData['return_via'] ?? ($ret_flight_info['via'] ?? '')));
-            if ($return_stops > 0) {
-                $retViaCode = !empty($retVia) ? $retVia : 'HYD';
-                if ($retViaCode === $return_from_code || $retViaCode === $return_to_code) {
-                    $retViaCode = ($return_from_code === 'HYD' || $return_to_code === 'HYD') ? 'BHO' : 'HYD';
-                }
-
-                $ret_leg1_fn = $this->input->post('ret_leg1_flight_number') ?: ($postData['ret_leg1_flight_number'] ?? $return_flight_number);
-                $ret_leg2_fn = $this->input->post('ret_leg2_flight_number') ?: ($postData['ret_leg2_flight_number'] ?? '');
-                if (empty($ret_leg2_fn)) {
-                    if (preg_match('/^([A-Z0-9]{2})[-\s]?(\d+)$/i', trim($ret_leg1_fn), $fnM)) {
-                        $ret_leg2_fn = strtoupper($fnM[1]) . '-' . ((int)$fnM[2] + 18);
-                    } else {
-                        $ret_leg2_fn = 'AI-650';
-                    }
-                }
-
-                $ret_leg1_dep = $this->input->post('ret_leg1_dep_time') ?: ($postData['ret_leg1_dep_time'] ?? $return_departure_time);
-                $ret_leg1_arr = $this->input->post('ret_leg1_arr_time') ?: ($postData['ret_leg1_arr_time'] ?? '21:30');
-                $ret_leg1_dur = $this->input->post('ret_leg1_duration') ?: ($postData['ret_leg1_duration'] ?? '01h 45m');
-
-                $ret_leg2_dep = $this->input->post('ret_leg2_dep_time') ?: ($postData['ret_leg2_dep_time'] ?? '22:45');
-                $ret_leg2_arr = $this->input->post('ret_leg2_arr_time') ?: ($postData['ret_leg2_arr_time'] ?? $return_arrival_time);
-                $ret_leg2_dur = $this->input->post('ret_leg2_duration') ?: ($postData['ret_leg2_duration'] ?? '02h 15m');
-
-                $returnSegments[] = array(
-                    'key'              => 'return_0',
-                    'journey_type'     => 'return',
-                    'segment_index'    => 0,
-                    'fuid'             => count($onwardSegments) + 1,
-                    'origin'           => $return_from_code,
-                    'origin_city'      => $airportDb[$return_from_code]['city'] ?? $return_from_code,
-                    'destination'      => $retViaCode,
-                    'destination_city' => $airportDb[$retViaCode]['city'] ?? $retViaCode,
-                    'airline_code'     => $this->benzyflightapi->extractAirlineCode($ret_leg1_fn, $return_airline_name),
-                    'airline_name'     => $return_airline_name,
-                    'flight_number'    => $ret_leg1_fn,
-                    'departure_date'   => $return_departure_date,
-                    'departure_time'   => $ret_leg1_dep,
-                    'arrival_time'     => $ret_leg1_arr,
-                    'duration'         => $ret_leg1_dur,
-                    'stops'            => 1,
-                    'stops_label'      => '1 Stop',
-                    'date_label'       => date('D, d M y', strtotime($return_departure_date)),
-                    'tab_label'        => $return_from_code . ' → ' . $retViaCode,
-                    'sub_banner_text'  => $return_airline_name . ' (' . $ret_leg1_fn . ') • ' . $return_from_code . ' → ' . $retViaCode . ' • Dep: ' . $ret_leg1_dep . ' • Arr: ' . $ret_leg1_arr
-                );
-
-                $returnSegments[] = array(
-                    'key'              => 'return_1',
-                    'journey_type'     => 'return',
-                    'segment_index'    => 1,
-                    'fuid'             => count($onwardSegments) + 2,
-                    'origin'           => $retViaCode,
-                    'origin_city'      => $airportDb[$retViaCode]['city'] ?? $retViaCode,
-                    'destination'      => $return_to_code,
-                    'destination_city' => $airportDb[$return_to_code]['city'] ?? $return_to_code,
-                    'airline_code'     => $this->benzyflightapi->extractAirlineCode($ret_leg2_fn, $return_airline_name),
-                    'airline_name'     => $return_airline_name,
-                    'flight_number'    => $ret_leg2_fn,
-                    'departure_date'   => $return_departure_date,
-                    'departure_time'   => $ret_leg2_dep,
-                    'arrival_time'     => $ret_leg2_arr,
-                    'duration'         => $ret_leg2_dur,
-                    'stops'            => 1,
-                    'stops_label'      => '1 Stop',
-                    'date_label'       => date('D, d M y', strtotime($return_departure_date)),
-                    'tab_label'        => $retViaCode . ' → ' . $return_to_code,
-                    'sub_banner_text'  => $return_airline_name . ' (' . $ret_leg2_fn . ') • ' . $retViaCode . ' → ' . $return_to_code . ' • Dep: ' . $ret_leg2_dep . ' • Arr: ' . $ret_leg2_arr
-                );
-            } else {
-                $returnSegments[] = array(
-                    'key'              => 'return_0',
-                    'journey_type'     => 'return',
-                    'segment_index'    => 0,
-                    'fuid'             => count($onwardSegments) + 1,
-                    'origin'           => $return_from_code,
-                    'origin_city'      => $airportDb[$return_from_code]['city'] ?? $return_from_code,
-                    'destination'      => $return_to_code,
-                    'destination_city' => $airportDb[$return_to_code]['city'] ?? $return_to_code,
-                    'airline_code'     => $returnAirline,
-                    'airline_name'     => $return_airline_name,
-                    'flight_number'    => $return_flight_number,
-                    'departure_date'   => $return_departure_date,
-                    'departure_time'   => $return_departure_time,
-                    'arrival_time'     => $return_arrival_time,
-                    'duration'         => $return_duration,
-                    'stops'            => 0,
-                    'stops_label'      => 'Non Stop',
-                    'date_label'       => date('D, d M y', strtotime($return_departure_date)),
-                    'tab_label'        => $return_from_code . ' → ' . $return_to_code,
-                    'sub_banner_text'  => $return_airline_name . ' (' . $return_flight_number . ') • ' . $return_from_code . ' → ' . $return_to_code . ' • Dep: ' . $return_departure_time . ' • Arr: ' . $return_arrival_time
-                );
-            }
+            $returnFlightForAddons = array_merge($ret_flight_info, array(
+                'airline_code'   => $returnAirline,
+                'airline_name'   => $return_airline_name,
+                'flight_number'  => $return_flight_number,
+                'from_code'      => $return_from_code,
+                'to_code'        => $return_to_code,
+                'departure_date' => $return_departure_date,
+                'departure_time' => $return_departure_time,
+                'arrival_time'   => $return_arrival_time,
+                'duration'       => $return_duration,
+                'stops'          => $return_stops,
+                'via'            => $retVia,
+            ));
+            $returnSegments = $this->benzyflightapi->buildAddonsSectorList($returnFlightForAddons, 'return', count($onwardSegments) + 1);
         }
 
         $intlAirports = array('DXB', 'SHJ', 'DOH', 'SIN', 'BKK', 'KUL', 'LHR', 'JFK', 'AUH', 'MCT', 'KWI', 'BAH', 'CMB', 'DAC', 'KTM');

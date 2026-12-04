@@ -470,42 +470,39 @@ class BenzyFlightApi {
     }
 
     /**
-     * 3. Express Search (Step 1 of Search)
+     * Express Search (Step 1 of Search)
      * Endpoint: /flights/ExpressSearch
      */
     public function expressSearch($from = 'DEL', $to = 'BOM', $date = '', $returnDate = '', $adults = 2, $children = 2, $infants = 2, $cabin = 'E', $fareType = 'ON', $isDirect = true, $multiTrips = null) {
         $payload = $this->buildExpressSearchPayload($from, $to, $date, $returnDate, $adults, $children, $infants, $cabin, $fareType, $isDirect, $multiTrips);
 
         $token = $this->generateToken();
-        $res = $this->callApi($this->expressSearchUrl, $payload, $token, 'POST', '/flights/ExpressSearch');
+        $res = $this->callApi($this->expressSearchUrl, $payload, $token, 'POST', '/flights/ExpressSearch', 12);
 
-        if (!empty($res['data']['TUI']) && (empty($res['data']['Code']) || $res['data']['Code'] == '200')) {
-            return $res['data']['TUI'];
+        if (!empty($res['data']['TUI']) && (empty($res['data']['Code']) || (string)$res['data']['Code'] === '200')) {
+            return (string)$res['data']['TUI'];
         }
 
-        $tui = "92440198-dc0b-409e-b8d8-" . substr(md5(uniqid()), 0, 12) . "|" . substr(md5(uniqid()), 0, 12) . "|" . date('YmdHis');
-        $simResponse = array(
-            "TUI"  => $tui,
-            "Code" => "200",
-            "Msg"  => array("Success")
-        );
-        $this->updateOrLogSuccess($res['log_id'] ?? 0, 'flights/ExpressSearch', $this->expressSearchUrl, 'POST', $payload, $simResponse);
-        return $tui;
+        log_message('info', 'BenzyFlightApi::expressSearch: No live TUI returned for ' . $from . '->' . $to . ' (' . $fareType . ')');
+        return '';
     }
 
     /**
-     * 4. Get Express Search Results (Step 2 of Search)
+     * Get Express Search Results (Step 2 of Search) - Strictly Live Benzy API Data Only
      * Endpoint: /flights/GetExpSearch
      */
     public function getExpSearch($tui, $from = 'DEL', $to = 'BOM', $date = '', $isConnecting = false, $isRoundtrip = false, $returnDate = '', $isMulticity = false, $multiTrips = null, $searchFareType = '') {
+        $tui = trim((string)$tui);
+        if ($tui === '') {
+            return array();
+        }
+
         $token = $this->generateToken();
         $payload = array(
             "TUI"      => $tui,
             "ClientID" => $this->getEncryptedClientId()
         );
 
-        $attemptLogIds = array();
-        $res = null;
         $accumulated = array();
         $pollStart = microtime(true);
         $maxPolls = 15;
@@ -514,9 +511,6 @@ class BenzyFlightApi {
         // Poll until Benzy finishes aggregating all suppliers (Complete/Completed === True) or budget expires
         for ($poll = 1; $poll <= $maxPolls; $poll++) {
             $res = $this->callApi($this->getExpSearchUrl, $payload, $token, 'POST', '/flights/GetExpSearch', 10);
-            if (!empty($res['log_id'])) {
-                $attemptLogIds[] = $res['log_id'];
-            }
 
             if (empty($res['http_code']) || !is_array($res['data'])) {
                 break;
@@ -554,226 +548,8 @@ class BenzyFlightApi {
             return array_values($accumulated);
         }
 
-        // If Multicity, strictly return live results only - NEVER inject single-sector dummy flight templates!
-        if ($isMulticity) {
-            log_message('info', 'BenzyFlightApi::getExpSearch: No live trips returned by Benz API for multicity TUI ' . $tui);
-            return array();
-        }
-
-        // Onward Flight Templates (Morning / Day)
-        $flightTemplates = array(
-            // Direct Non-Stop Flights
-            array('vac' => '6E', 'fn' => '2134', 'name' => 'IndiGo', 'dep' => '06:00', 'arr' => '08:15', 'gross' => 5150.00, 'net' => 4300.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => '6E|1', 'hold' => true, 'hold_info' => 'E|02:00|0.00|SE|EE'),
-            array('vac' => 'SG', 'fn' => '162',  'name' => 'SpiceJet', 'dep' => '09:30', 'arr' => '11:45', 'gross' => 4999.00, 'net' => 4150.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'SG|1', 'hold' => false, 'hold_info' => ''),
-            array('vac' => 'AI', 'fn' => '805',  'name' => 'Air India', 'dep' => '14:15', 'arr' => '16:30', 'gross' => 5450.00, 'net' => 4600.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'AI|1', 'hold' => true, 'hold_info' => 'E|04:00|0.00|SE|EE'),
-            array('vac' => 'QP', 'fn' => '1311', 'name' => 'Akasa Air', 'dep' => '18:20', 'arr' => '20:35', 'gross' => 4850.00, 'net' => 4000.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'QP|1', 'hold' => false, 'hold_info' => ''),
-            array('vac' => 'UK', 'fn' => '945',  'name' => 'Vistara', 'dep' => '20:45', 'arr' => '23:00', 'gross' => 5800.00, 'net' => 4950.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'UK|1', 'hold' => false, 'hold_info' => ''),
-
-            // 1-Stop Connecting Flights
-            array('vac' => '6E', 'fn' => '5021', 'name' => 'IndiGo', 'dep' => '07:15', 'arr' => '12:45', 'gross' => 5120.00, 'net' => 4280.00, 'dur' => '05h 30m', 'stops' => 1, 'idx' => '6E|1', 'via' => 'HYD', 'hold' => true, 'hold_info' => 'E|01:30|0.00|SE|EE'),
-            array('vac' => 'SG', 'fn' => '304',  'name' => 'SpiceJet', 'dep' => '11:00', 'arr' => '15:45', 'gross' => 4890.00, 'net' => 4050.00, 'dur' => '04h 45m', 'stops' => 1, 'idx' => 'SG|1', 'via' => 'GOX', 'hold' => false, 'hold_info' => ''),
-            array('vac' => 'AI', 'fn' => '631',  'name' => 'Air India', 'dep' => '13:00', 'arr' => '18:15', 'gross' => 5380.00, 'net' => 4520.00, 'dur' => '05h 15m', 'stops' => 1, 'idx' => 'AI|1', 'via' => 'AMD', 'hold' => false, 'hold_info' => '')
-        );
-
-        $journeyItems = array();
-        $dateStr = $date ?: date('Y-m-d', strtotime('+7 days'));
-
-        foreach ($flightTemplates as $ft) {
-            $depDateTime = date('Y-m-d\T' . $ft['dep'] . ':00', strtotime($dateStr));
-            $arrDateTime = date('Y-m-d\T' . $ft['arr'] . ':00', strtotime($dateStr));
-
-            $journeyItems[] = array(
-                "Stops"               => $ft['stops'],
-                "Seats"               => 9,
-                "ReturnIdentifier"    => 0,
-                "Index"               => $ft['idx'],
-                "Provider"            => $ft['vac'],
-                "FlightNo"            => $ft['fn'],
-                "VAC"                 => $ft['vac'],
-                "MAC"                 => $ft['vac'],
-                "OAC"                 => $ft['vac'],
-                "ArrivalTime"         => $arrDateTime,
-                "DepartureTime"       => $depDateTime,
-                "ArrivalTerminal"     => "1",
-                "DepartureTerminal"   => "2",
-                "FareClass"           => "GS",
-                "Duration"            => $ft['dur'],
-                "GroupCount"          => 0,
-                "TotalFare"           => null,
-                "GrossFare"           => $ft['gross'],
-                "TotalCommission"     => 50.0,
-                "TotalTransactionFee" => 0.0,
-                "TotalVatOnTFee"      => 0.0,
-                "NetFare"             => $ft['net'],
-                "WPNetFare"           => 0.0,
-                "Hops"                => 0,
-                "Notice"              => "",
-                "NoticeLink"          => "",
-                "NoticeType"          => null,
-                "Refundable"          => "Y",
-                "Alliances"           => "",
-                "Amenities"           => "PM,PB",
-                "Inclusions"          => array(
-                    "Baggage"          => "15 Kg",
-                    "Meals"            => null,
-                    "PieceDescription" => null
-                ),
-                "Hold"                => !empty($ft['hold']),
-                "HoldInfo"            => !empty($ft['hold_info']) ? $ft['hold_info'] : "",
-                "Connections"         => $ft['stops'] > 0 ? array(
-                    array(
-                        "Airport"        => !empty($ft['via']) ? $ft['via'] : 'HYD',
-                        "ArrAirportName" => (!empty($ft['via']) && $ft['via'] === 'GOX' ? 'Mopa International Airport, Goa' : (!empty($ft['via']) && $ft['via'] === 'AMD' ? 'Sardar Vallabhbhai Patel |Ahmedabad' : 'Rajiv Gandhi International |Hyderabad')),
-                        "Duration"       => "01h 30m ",
-                        "Type"           => "C",
-                        "MAC"            => $ft['vac'] . '|' . $ft['name']
-                    )
-                ) : array(),
-                "From"                => strtoupper($from),
-                "To"                  => strtoupper($to),
-                "FromName"            => strtoupper($from) . " International Airport",
-                "ToName"              => strtoupper($to) . " International Airport",
-                "AirlineName"         => $ft['name'] . '|' . $ft['name'] . '|' . $ft['name'],
-                "GDSPriority"         => 0,
-                "AirCraft"            => "320",
-                "RBD"                 => "E",
-                "Cabin"               => "E",
-                "FBC"                 => "EOWIN",
-                "FCBegin"             => null,
-                "FCEnd"               => null,
-                "FCType"              => "",
-                "FCGroup"             => "",
-                "GFL"                 => false,
-                "Promo"               => "ATFLY",
-                "Recommended"         => false,
-                "FareType"            => "PB-",
-                "TrendFare"           => $ft['net'],
-                "IsBusStation"        => false,
-                "ChannelCode"         => null,
-                "WpIndex"             => null,
-                "JourneyKey"          => "{$ft['vac']},{$ft['fn']},{$from},{$to},{$depDateTime},{$arrDateTime},2,,{$ft['dur']}"
-            );
-        }
-
-        // Return Flight Templates (Afternoon / Evening Schedules)
-        if ($isRoundtrip || !empty($returnDate)) {
-            $returnFlightTemplates = array(
-                // Direct Return Flights (Afternoon / Evening)
-                array('vac' => '6E', 'fn' => '2135', 'name' => 'IndiGo', 'dep' => '15:30', 'arr' => '17:45', 'gross' => 5150.00, 'net' => 4300.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => '6E|1', 'hold' => true, 'hold_info' => 'E|02:00|0.00|SE|EE'),
-                array('vac' => 'SG', 'fn' => '163',  'name' => 'SpiceJet', 'dep' => '17:45', 'arr' => '20:00', 'gross' => 4999.00, 'net' => 4150.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'SG|1', 'hold' => false, 'hold_info' => ''),
-                array('vac' => 'AI', 'fn' => '806',  'name' => 'Air India', 'dep' => '19:15', 'arr' => '21:30', 'gross' => 5450.00, 'net' => 4600.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'AI|1', 'hold' => true, 'hold_info' => 'E|04:00|0.00|SE|EE'),
-                array('vac' => 'QP', 'fn' => '1312', 'name' => 'Akasa Air', 'dep' => '21:30', 'arr' => '23:45', 'gross' => 4850.00, 'net' => 4000.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'QP|1', 'hold' => false, 'hold_info' => ''),
-                array('vac' => 'UK', 'fn' => '946',  'name' => 'Vistara', 'dep' => '22:45', 'arr' => '01:00', 'gross' => 5800.00, 'net' => 4950.00, 'dur' => '02h 15m', 'stops' => 0, 'idx' => 'UK|1', 'hold' => false, 'hold_info' => ''),
-
-                // 1-Stop Connecting Return Flights
-                array('vac' => '6E', 'fn' => '5022', 'name' => 'IndiGo', 'dep' => '16:00', 'arr' => '21:30', 'gross' => 5120.00, 'net' => 4280.00, 'dur' => '05h 30m', 'stops' => 1, 'idx' => '6E|1', 'via' => 'HYD', 'hold' => true, 'hold_info' => 'E|01:30|0.00|SE|EE'),
-                array('vac' => 'SG', 'fn' => '305',  'name' => 'SpiceJet', 'dep' => '18:15', 'arr' => '23:00', 'gross' => 4890.00, 'net' => 4050.00, 'dur' => '04h 45m', 'stops' => 1, 'idx' => 'SG|1', 'via' => 'GOX', 'hold' => false, 'hold_info' => ''),
-                array('vac' => 'AI', 'fn' => '632',  'name' => 'Air India', 'dep' => '19:45', 'arr' => '01:00', 'gross' => 5380.00, 'net' => 4520.00, 'dur' => '05h 15m', 'stops' => 1, 'idx' => 'AI|1', 'via' => 'AMD', 'hold' => false, 'hold_info' => '')
-            );
-
-            $returnDateStr = $returnDate ?: $dateStr;
-
-            foreach ($returnFlightTemplates as $rft) {
-                $rDepDateTime = date('Y-m-d\T' . $rft['dep'] . ':00', strtotime($returnDateStr));
-                $rArrDateTime = date('Y-m-d\T' . $rft['arr'] . ':00', strtotime($returnDateStr));
-
-                $journeyItems[] = array(
-                    "Stops"               => $rft['stops'],
-                    "Seats"               => 9,
-                    "ReturnIdentifier"    => 1,
-                    "Index"               => $rft['idx'],
-                    "Provider"            => $rft['vac'],
-                    "FlightNo"            => $rft['fn'],
-                    "VAC"                 => $rft['vac'],
-                    "MAC"                 => $rft['vac'],
-                    "OAC"                 => $rft['vac'],
-                    "ArrivalTime"         => $rArrDateTime,
-                    "DepartureTime"       => $rDepDateTime,
-                    "ArrivalTerminal"     => "1",
-                    "DepartureTerminal"   => "2",
-                    "FareClass"           => "GS",
-                    "Duration"            => $rft['dur'],
-                    "GroupCount"          => 0,
-                    "TotalFare"           => null,
-                    "GrossFare"           => $rft['gross'],
-                    "TotalCommission"     => 50.0,
-                    "TotalTransactionFee" => 0.0,
-                    "TotalVatOnTFee"      => 0.0,
-                    "NetFare"             => $rft['net'],
-                    "WPNetFare"           => 0.0,
-                    "Hops"                => 0,
-                    "Notice"              => "",
-                    "NoticeLink"          => "",
-                    "NoticeType"          => null,
-                    "Refundable"          => "Y",
-                    "Alliances"           => "",
-                    "Amenities"           => "PM,PB",
-                    "Inclusions"          => array(
-                        "Baggage"          => "15 Kg",
-                        "Meals"            => null,
-                        "PieceDescription" => null
-                    ),
-                    "Hold"                => !empty($rft['hold']),
-                    "HoldInfo"            => !empty($rft['hold_info']) ? $rft['hold_info'] : "",
-                    "Connections"         => $rft['stops'] > 0 ? array(
-                        array(
-                            "Airport"        => !empty($rft['via']) ? $rft['via'] : 'HYD',
-                            "ArrAirportName" => (!empty($rft['via']) && $rft['via'] === 'GOX' ? 'Mopa International Airport, Goa' : (!empty($rft['via']) && $rft['via'] === 'AMD' ? 'Sardar Vallabhbhai Patel |Ahmedabad' : 'Rajiv Gandhi International |Hyderabad')),
-                            "Duration"       => "01h 30m ",
-                            "Type"           => "C",
-                            "MAC"            => $rft['vac'] . '|' . $rft['name']
-                        )
-                    ) : array(),
-                    "From"                => strtoupper($to),
-                    "To"                  => strtoupper($from),
-                    "FromName"            => strtoupper($to) . " International Airport",
-                    "ToName"              => strtoupper($from) . " International Airport",
-                    "AirlineName"         => $rft['name'] . '|' . $rft['name'] . '|' . $rft['name'],
-                    "GDSPriority"         => 0,
-                    "AirCraft"            => "320",
-                    "RBD"                 => "E",
-                    "Cabin"               => "E",
-                    "FBC"                 => "EOWIN",
-                    "FCBegin"             => null,
-                    "FCEnd"               => null,
-                    "FCType"              => "",
-                    "FCGroup"             => "",
-                    "GFL"                 => false,
-                    "Promo"               => "ATFLY",
-                    "Recommended"         => false,
-                    "FareType"            => "PB-",
-                    "TrendFare"           => $rft['net'],
-                    "IsBusStation"        => false,
-                    "ChannelCode"         => null,
-                    "WpIndex"             => null,
-                    "JourneyKey"          => "{$rft['vac']},{$rft['fn']},{$to},{$from},{$rDepDateTime},{$rArrDateTime},2,,{$rft['dur']}"
-                );
-            }
-        }
-
-        $simResponse = array(
-            "TUI"          => $tui,
-            "Completed"    => "False",
-            "CeilingInfo"  => null,
-            "CurrencyCode" => "INR",
-            "Notices"      => array(
-                array(
-                    "Notice"     => "Transit Visa is a mandatory requirement if there are via TWO Schengen countries or TWO stop in same countries.",
-                    "Link"       => "",
-                    "NoticeType" => "NoticeOnAvailability"
-                )
-            ),
-            "Trips"        => array(
-                array(
-                    "Journey" => $journeyItems
-                )
-            ),
-            "Code"         => "200",
-            "Msg"          => array("Success")
-        );
-        $lastLogId = !empty($attemptLogIds) ? array_pop($attemptLogIds) : ($res['log_id'] ?? 0);
-        $this->updateOrLogSuccess($lastLogId, 'flights/GetExpSearch', $this->getExpSearchUrl, 'POST', $payload, $simResponse, 0, $attemptLogIds);
-        return $this->parseSearchResults($simResponse, $tui, $isMulticity, $multiTrips);
+        log_message('info', 'BenzyFlightApi::getExpSearch: No live flights returned by Benz API for TUI ' . $tui);
+        return array();
     }
 
     /**
@@ -966,10 +742,15 @@ class BenzyFlightApi {
             : '';
 
         if ($rsTui === '' && $rtTui === '') {
-            // Gateway unreachable/timed out or returned no live TUI -> fall back cleanly
-            $fallbackTui = $this->expressSearch($fromUpper, $toUpper, $date, $returnDate, $adults, $children, $infants, $cabin, 'RT', $isDirect);
-            $fallbackList = $this->getExpSearch($fallbackTui, $fromUpper, $toUpper, $date, false, true, $returnDate, false, null, 'RT');
-            return $this->buildInternationalRoundTripData(array(), $fallbackList, $fromUpper, $toUpper, '', $fallbackTui);
+            log_message('info', 'BenzyFlightApi::searchInternationalRoundTrip: No live TUI returned for ' . $fromUpper . '->' . $toUpper);
+            return array(
+                'rs_tui'             => '',
+                'rt_tui'             => '',
+                'tui'                => '',
+                'paired_itineraries' => array(),
+                'onward'             => array(),
+                'return'             => array()
+            );
         }
 
         // Call WebSettings once for session config using primary active TUI
@@ -1569,40 +1350,50 @@ class BenzyFlightApi {
                     'departure_date' => $o['departure_date'] ?? '',
                     'arrival_date'   => $o['arrival_date'] ?? '',
                     'duration'       => $o['duration'],
-                    'stops'          => (int)($o['stops'] ?? 0),
-                    'via'            => $o['via'] ?? '',
-                    'baggage'        => $o['baggage'] ?? '15 Kg',
-                    'flight_index'   => $o['flight_index'] ?? ($oAc . '|1'),
-                    'hold'           => !empty($o['hold']),
-                    'hold_info'      => $o['hold_info'] ?? '',
-                    'fare_class'     => $o['FareClass'] ?? '',
-                    'fbc'            => $o['FBC'] ?? '',
-                    'tui'            => $o['tui'] ?? ''
+                    'stops'              => (int)($o['stops'] ?? 0),
+                    'via'                => $o['via'] ?? '',
+                    'baggage'            => $o['baggage'] ?? '15 Kg',
+                    'aircraft'           => $o['aircraft'] ?? '',
+                    'departure_terminal' => $o['departure_terminal'] ?? '',
+                    'arrival_terminal'   => $o['arrival_terminal'] ?? '',
+                    'connections'        => !empty($o['connections']) ? $o['connections'] : array(),
+                    'segments'           => !empty($o['segments']) ? $o['segments'] : array(),
+                    'flight_index'       => $o['flight_index'] ?? ($oAc . '|1'),
+                    'hold'               => !empty($o['hold']),
+                    'hold_info'          => $o['hold_info'] ?? '',
+                    'fare_class'         => $o['FareClass'] ?? '',
+                    'fbc'                => $o['FBC'] ?? '',
+                    'tui'                => $o['tui'] ?? ''
                 );
             }
             if (!isset($cards[$cardKey]['return_options'][$rKey])) {
                 $cards[$cardKey]['return_options'][$rKey] = array(
-                    'opt_key'        => $rKey,
-                    'flight_number'  => $r['flight_number'],
-                    'airline_code'   => $rAc,
-                    'airline_name'   => $r['airline_name'],
-                    'airline_logo'   => $r['airline_logo'],
-                    'from_code'      => $r['from_code'],
-                    'to_code'        => $r['to_code'],
-                    'departure_time' => $r['departure_time'],
-                    'arrival_time'   => $r['arrival_time'],
-                    'departure_date' => $r['departure_date'] ?? '',
-                    'arrival_date'   => $r['arrival_date'] ?? '',
-                    'duration'       => $r['duration'],
-                    'stops'          => (int)($r['stops'] ?? 0),
-                    'via'            => $r['via'] ?? '',
-                    'baggage'        => $r['baggage'] ?? '15 Kg',
-                    'flight_index'   => $r['flight_index'] ?? ($rAc . '|1'),
-                    'hold'           => !empty($r['hold']),
-                    'hold_info'      => $r['hold_info'] ?? '',
-                    'fare_class'     => $r['FareClass'] ?? '',
-                    'fbc'            => $r['FBC'] ?? '',
-                    'tui'            => $r['tui'] ?? ''
+                    'opt_key'            => $rKey,
+                    'flight_number'      => $r['flight_number'],
+                    'airline_code'       => $rAc,
+                    'airline_name'       => $r['airline_name'],
+                    'airline_logo'       => $r['airline_logo'],
+                    'from_code'          => $r['from_code'],
+                    'to_code'            => $r['to_code'],
+                    'departure_time'     => $r['departure_time'],
+                    'arrival_time'       => $r['arrival_time'],
+                    'departure_date'     => $r['departure_date'] ?? '',
+                    'arrival_date'       => $r['arrival_date'] ?? '',
+                    'duration'           => $r['duration'],
+                    'stops'              => (int)($r['stops'] ?? 0),
+                    'via'                => $r['via'] ?? '',
+                    'baggage'            => $r['baggage'] ?? '15 Kg',
+                    'aircraft'           => $r['aircraft'] ?? '',
+                    'departure_terminal' => $r['departure_terminal'] ?? '',
+                    'arrival_terminal'   => $r['arrival_terminal'] ?? '',
+                    'connections'        => !empty($r['connections']) ? $r['connections'] : array(),
+                    'segments'           => !empty($r['segments']) ? $r['segments'] : array(),
+                    'flight_index'       => $r['flight_index'] ?? ($rAc . '|1'),
+                    'hold'               => !empty($r['hold']),
+                    'hold_info'          => $r['hold_info'] ?? '',
+                    'fare_class'         => $r['FareClass'] ?? '',
+                    'fbc'                => $r['FBC'] ?? '',
+                    'tui'                => $r['tui'] ?? ''
                 );
             }
 
@@ -1718,7 +1509,9 @@ class BenzyFlightApi {
             );
 
             if ($isRoundTrip) {
-                $retPrice = (float)($returnPrice > 0 ? $returnPrice : ($priceHint ?: 5150));
+                $retPrice = ($tripType === 'RS' && (float)$returnPrice >= 0.0)
+                    ? (float)$returnPrice
+                    : (float)($returnPrice > 0 ? $returnPrice : ($priceHint ?: 5150));
                 $trips[] = array(
                     "Amount"  => $retPrice,
                     "Index"   => $returnIndex ?: "6E|1",
@@ -1736,24 +1529,39 @@ class BenzyFlightApi {
             "Source"   => "CF",
             "TripType" => $tripType
         );
-        
-        // Step 1: Call SmartPricer with Cache First (CF) and 6s timeout
+
+        // Step 1: Call SmartPricer with Cache First (CF) and 14s timeout (needed for GDS intl)
         $attemptLogIds = array();
-        $res = $this->callApi($this->smartPricerUrl, $payload, $token, 'POST', '/flights/SmartPricer', 6);
+        $res = $this->callApi($this->smartPricerUrl, $payload, $token, 'POST', '/flights/SmartPricer', 14);
         if (!empty($res['log_id'])) {
             $attemptLogIds[] = $res['log_id'];
         }
 
-        // Step 2: If CF returned 1601 (No Record found) or empty trips, attempt Store First (SF)
+        // Step 2: If CF returned 1601 / error or empty trips, attempt Store First (SF)
         if (empty($res['data']['Trips']) || (isset($res['data']['Code']) && !in_array((string)$res['data']['Code'], array('200', '1500'), true))) {
             $payload['Source'] = "SF";
-            $res = $this->callApi($this->smartPricerUrl, $payload, $token, 'POST', '/flights/SmartPricer', 6);
+            $res = $this->callApi($this->smartPricerUrl, $payload, $token, 'POST', '/flights/SmartPricer', 14);
             if (!empty($res['log_id'])) {
                 $attemptLogIds[] = $res['log_id'];
             }
         }
 
-        // Step 3: Only return live data if Code is 200/1500 AND Trips is not empty
+        // Step 3: Some Benzy RS search pairs require SmartPricer TripType="RT" (matching Akbar review URL /I/RT/E/RS...)
+        if ($tripType === 'RS' && (empty($res['data']['Trips']) || (isset($res['data']['Code']) && !in_array((string)$res['data']['Code'], array('200', '1500'), true)))) {
+            $payload['TripType'] = "RT";
+            $payload['Source']   = "SF";
+            if (!empty($payload['Trips'][1]) && (float)$payload['Trips'][1]['Amount'] <= 0 && (float)$payload['Trips'][0]['Amount'] > 0) {
+                $halfAmt = round(((float)$payload['Trips'][0]['Amount']) / 2, 2);
+                $payload['Trips'][0]['Amount'] = $halfAmt;
+                $payload['Trips'][1]['Amount'] = round(((float)$priceHint > $halfAmt ? (float)$priceHint - $halfAmt : $halfAmt), 2);
+            }
+            $res = $this->callApi($this->smartPricerUrl, $payload, $token, 'POST', '/flights/SmartPricer', 14);
+            if (!empty($res['log_id'])) {
+                $attemptLogIds[] = $res['log_id'];
+            }
+        }
+
+        // Step 4: Return live data whenever Code is 200/1500 AND Trips is present
         if (!empty($res['data']['Trips']) && (empty($res['data']['Code']) || in_array((string)$res['data']['Code'], array('200', '1500'), true))) {
             return $res['data'];
         }
@@ -1924,11 +1732,20 @@ class BenzyFlightApi {
             "ClientID" => $this->getEncryptedClientId()
         );
 
-        // Allow up to 6s for live GDS provider revalidation
-        $res = $this->callApi($this->getSPricerUrl, $payload, $token, 'POST', '/flights/GetSPricer', 6);
-
-        if (!empty($res['data']['Trips']) && (empty($res['data']['Code']) || (string)$res['data']['Code'] === '200' || (string)$res['data']['Code'] === '1500')) {
-            return $this->parseSingleFlightReview($res['data'], $tui);
+        $res = null;
+        // Poll up to 3 times with 14s timeout so slow GDS international revalidation completes
+        for ($spAttempt = 1; $spAttempt <= 3; $spAttempt++) {
+            $res = $this->callApi($this->getSPricerUrl, $payload, $token, 'POST', '/flights/GetSPricer', 14);
+            if (!empty($res['data']['Trips']) && (empty($res['data']['Code']) || (string)$res['data']['Code'] === '200' || (string)$res['data']['Code'] === '1500')) {
+                return $this->parseSingleFlightReview($res['data'], $tui);
+            }
+            $spCode = isset($res['data']['Code']) ? (string)$res['data']['Code'] : '';
+            if (empty($res['http_code']) || (!empty($spCode) && !in_array($spCode, array('200', '1500'), true))) {
+                break;
+            }
+            if ($spAttempt < 3) {
+                usleep(700000);
+            }
         }
 
         $newLiveTui = !empty($tui) ? (explode('|', $tui)[0] . '|' . substr(md5(uniqid('gsp_', true)), 0, 12) . '|' . date('YmdHis')) : ('1843dbf2-5ff3-4187-8f58-' . substr(md5(uniqid()), 0, 12) . '|' . substr(md5(uniqid()), 0, 12) . '|' . date('YmdHis'));
@@ -2093,40 +1910,813 @@ class BenzyFlightApi {
         $flightNo = strtoupper(trim((string)$flightNo));
         $airlineName = strtoupper(trim((string)$airlineName));
 
-        if (preg_match('/^(6E|SG|AI|QP|UK|G8|IX|AK|FZ|LB|OP|2T|WY|SQ|SV|BA|LH|EK|EY)/i', $flightNo, $m)) {
+        if (preg_match('/^(6E|SG|AI|QP|UK|G8|IX|I5|9I|S5|AK|FZ|LB|OP|2T|WY|SQ|SV|BA|LH|EK|EY|UL|QR|GF|G9|3L|E5|9P|KU|J9|XY|OV|MH|TG|MS|ET|TK|RJ|ME|FD|OD|TR|WB|KQ|RW|VN|CZ|MU|CA|NH|JL|CX|BR|CI|OZ|KE|AF|KL|LX|OS|AZ|IB|LO|SK|AY|TP|UA|AA|DL|AC)[-\s]?/i', $flightNo, $m)) {
             return strtoupper($m[1]);
         }
 
-        if (strpos($airlineName, 'SPICE') !== false || strpos($flightNo, 'SPICE') !== false) {
-            return 'SG';
-        }
-        if (strpos($airlineName, 'AIR INDIA') !== false || strpos($flightNo, 'AIR INDIA') !== false) {
-            return 'AI';
-        }
-        if (strpos($airlineName, 'INDIGO') !== false || strpos($flightNo, 'INDIGO') !== false) {
-            return '6E';
-        }
-        if (strpos($airlineName, 'AKASA') !== false || strpos($flightNo, 'AKASA') !== false) {
-            return 'QP';
-        }
-        if (strpos($airlineName, 'VISTARA') !== false || strpos($flightNo, 'VISTARA') !== false) {
-            return 'UK';
-        }
-        if (strpos($airlineName, 'GO FIRST') !== false || strpos($airlineName, 'GO AIR') !== false) {
-            return 'G8';
-        }
-        if (strpos($airlineName, 'EXPRESS') !== false) {
-            return 'IX';
-        }
-        if (strpos($airlineName, 'AIRASIA') !== false || strpos($airlineName, 'AIR ASIA') !== false) {
-            return 'AK';
+        $nameMap = array(
+            'SPICE'       => 'SG',
+            'AIR INDIA EXPRESS' => 'IX',
+            'EXPRESS'     => 'IX',
+            'AIR INDIA'   => 'AI',
+            'INDIGO'      => '6E',
+            'AKASA'       => 'QP',
+            'VISTARA'     => 'UK',
+            'GO FIRST'    => 'G8',
+            'GO AIR'      => 'G8',
+            'AIRASIA'     => 'AK',
+            'AIR ASIA'    => 'AK',
+            'SRILANKAN'   => 'UL',
+            'SRI LANKAN'  => 'UL',
+            'QATAR'       => 'QR',
+            'OMAN'        => 'WY',
+            'GULF AIR'    => 'GF',
+            'AIR ARABIA'  => 'G9',
+            'EMIRATES'    => 'EK',
+            'ETIHAD'      => 'EY',
+            'SAUDI'       => 'SV',
+            'FLYDUBAI'    => 'FZ',
+            'FLY DUBAI'   => 'FZ',
+            'FLYNAS'      => 'XY',
+            'KUWAIT'      => 'KU',
+            'JAZEERA'     => 'J9',
+            'SALAM'       => 'OV',
+            'MALAYSIA'    => 'MH',
+            'SINGAPORE'   => 'SQ',
+            'THAI'        => 'TG',
+            'TURKISH'     => 'TK',
+            'ETHIOPIAN'   => 'ET',
+            'EGYPT'       => 'MS',
+            'LUFTHANSA'   => 'LH',
+            'BRITISH'     => 'BA',
+        );
+        foreach ($nameMap as $needle => $code) {
+            if (strpos($airlineName, $needle) !== false || strpos($flightNo, $needle) !== false) {
+                return $code;
+            }
         }
 
-        if (preg_match('/\b(SG|AI|6E|QP|UK|G8|IX)\b/', $flightNo, $m)) {
+        if (preg_match('/\b(6E|SG|AI|QP|UK|G8|IX|UL|QR|WY|GF|G9|EK|EY|FZ|SV|KU|J9|XY|OV|MH|SQ)\b/', $flightNo, $m)) {
             return strtoupper($m[1]);
         }
 
         return 'SG';
+    }
+
+    /**
+     * Resolve airport name, city, country code, country name, and formatted Benzy-style layover label.
+     */
+    public function getAirportMeta($code, $rawAirportName = '') {
+        $code = strtoupper(trim((string)$code));
+        static $catalog = null;
+        if ($catalog === null) {
+            $catalog = array(
+                // Gulf / Middle East
+                'DMM' => array('name' => 'King Fahad International', 'city' => 'Dammam', 'cc' => 'SA', 'cn' => 'Saudi Arabia'),
+                'RUH' => array('name' => 'King Khalid International', 'city' => 'Riyadh', 'cc' => 'SA', 'cn' => 'Saudi Arabia'),
+                'JED' => array('name' => 'King Abdulaziz International', 'city' => 'Jeddah', 'cc' => 'SA', 'cn' => 'Saudi Arabia'),
+                'MED' => array('name' => 'Prince Mohammad Bin Abdulaziz', 'city' => 'Madinah', 'cc' => 'SA', 'cn' => 'Saudi Arabia'),
+                'DXB' => array('name' => 'Dubai International', 'city' => 'Dubai', 'cc' => 'AE', 'cn' => 'United Arab Emirates'),
+                'AUH' => array('name' => 'Zayed International', 'city' => 'Abu Dhabi', 'cc' => 'AE', 'cn' => 'United Arab Emirates'),
+                'SHJ' => array('name' => 'Sharjah International', 'city' => 'Sharjah', 'cc' => 'AE', 'cn' => 'United Arab Emirates'),
+                'DOH' => array('name' => 'Hamad International', 'city' => 'Doha', 'cc' => 'QA', 'cn' => 'Qatar'),
+                'MCT' => array('name' => 'Muscat International', 'city' => 'Muscat', 'cc' => 'OM', 'cn' => 'Oman'),
+                'SLL' => array('name' => 'Salalah International', 'city' => 'Salalah', 'cc' => 'OM', 'cn' => 'Oman'),
+                'BAH' => array('name' => 'Bahrain International', 'city' => 'Bahrain', 'cc' => 'BH', 'cn' => 'Bahrain'),
+                'KWI' => array('name' => 'Kuwait International', 'city' => 'Kuwait', 'cc' => 'KW', 'cn' => 'Kuwait'),
+                // South & Southeast Asia + Europe Hubs
+                'CMB' => array('name' => 'Bandaranayake International', 'city' => 'Colombo', 'cc' => 'LK', 'cn' => 'Sri Lanka'),
+                'KTM' => array('name' => 'Tribhuvan International', 'city' => 'Kathmandu', 'cc' => 'NP', 'cn' => 'Nepal'),
+                'DAC' => array('name' => 'Hazrat Shahjalal International', 'city' => 'Dhaka', 'cc' => 'BD', 'cn' => 'Bangladesh'),
+                'MLE' => array('name' => 'Velana International', 'city' => 'Male', 'cc' => 'MV', 'cn' => 'Maldives'),
+                'KUL' => array('name' => 'Kuala Lumpur International', 'city' => 'Kuala Lumpur', 'cc' => 'MY', 'cn' => 'Malaysia'),
+                'SIN' => array('name' => 'Changi Airport', 'city' => 'Singapore', 'cc' => 'SG', 'cn' => 'Singapore'),
+                'BKK' => array('name' => 'Suvarnabhumi Airport', 'city' => 'Bangkok', 'cc' => 'TH', 'cn' => 'Thailand'),
+                'DMK' => array('name' => 'Don Mueang International', 'city' => 'Bangkok', 'cc' => 'TH', 'cn' => 'Thailand'),
+                'IST' => array('name' => 'Istanbul Airport', 'city' => 'Istanbul', 'cc' => 'TR', 'cn' => 'Turkey'),
+                'SAW' => array('name' => 'Sabiha Gokcen International', 'city' => 'Istanbul', 'cc' => 'TR', 'cn' => 'Turkey'),
+                'CAI' => array('name' => 'Cairo International', 'city' => 'Cairo', 'cc' => 'EG', 'cn' => 'Egypt'),
+                'ADD' => array('name' => 'Bole International', 'city' => 'Addis Ababa', 'cc' => 'ET', 'cn' => 'Ethiopia'),
+                'AMM' => array('name' => 'Queen Alia International', 'city' => 'Amman', 'cc' => 'JO', 'cn' => 'Jordan'),
+                'LHR' => array('name' => 'Heathrow Airport', 'city' => 'London', 'cc' => 'GB', 'cn' => 'United Kingdom'),
+                'LGW' => array('name' => 'Gatwick Airport', 'city' => 'London', 'cc' => 'GB', 'cn' => 'United Kingdom'),
+                'CDG' => array('name' => 'Charles de Gaulle', 'city' => 'Paris', 'cc' => 'FR', 'cn' => 'France'),
+                'FRA' => array('name' => 'Frankfurt Airport', 'city' => 'Frankfurt', 'cc' => 'DE', 'cn' => 'Germany'),
+                'AMS' => array('name' => 'Schiphol Airport', 'city' => 'Amsterdam', 'cc' => 'NL', 'cn' => 'Netherlands'),
+                // India
+                'DEL' => array('name' => 'Indira Gandhi International', 'city' => 'New Delhi', 'cc' => 'IN', 'cn' => 'India'),
+                'BOM' => array('name' => 'Chhatrapati Shivaji Maharaj International', 'city' => 'Mumbai', 'cc' => 'IN', 'cn' => 'India'),
+                'MAA' => array('name' => 'Chennai International', 'city' => 'Chennai', 'cc' => 'IN', 'cn' => 'India'),
+                'TRV' => array('name' => 'Trivandrum International', 'city' => 'Thiruvananthapuram', 'cc' => 'IN', 'cn' => 'India'),
+                'COK' => array('name' => 'Cochin International', 'city' => 'Kochi', 'cc' => 'IN', 'cn' => 'India'),
+                'CCJ' => array('name' => 'Calicut International', 'city' => 'Kozhikode', 'cc' => 'IN', 'cn' => 'India'),
+                'CNN' => array('name' => 'Kannur International', 'city' => 'Kannur', 'cc' => 'IN', 'cn' => 'India'),
+                'BLR' => array('name' => 'Kempegowda International', 'city' => 'Bengaluru', 'cc' => 'IN', 'cn' => 'India'),
+                'HYD' => array('name' => 'Rajiv Gandhi International', 'city' => 'Hyderabad', 'cc' => 'IN', 'cn' => 'India'),
+                'CCU' => array('name' => 'Netaji Subhas Chandra Bose International', 'city' => 'Kolkata', 'cc' => 'IN', 'cn' => 'India'),
+                'AMD' => array('name' => 'Sardar Vallabhbhai Patel International', 'city' => 'Ahmedabad', 'cc' => 'IN', 'cn' => 'India'),
+                'GOI' => array('name' => 'Dabolim Airport', 'city' => 'Goa', 'cc' => 'IN', 'cn' => 'India'),
+                'GOX' => array('name' => 'Manohar International', 'city' => 'North Goa', 'cc' => 'IN', 'cn' => 'India'),
+                'PNQ' => array('name' => 'Pune International', 'city' => 'Pune', 'cc' => 'IN', 'cn' => 'India'),
+                'JAI' => array('name' => 'Jaipur International', 'city' => 'Jaipur', 'cc' => 'IN', 'cn' => 'India'),
+                'ATQ' => array('name' => 'Sri Guru Ram Dass Jee International', 'city' => 'Amritsar', 'cc' => 'IN', 'cn' => 'India'),
+                'SXR' => array('name' => 'Sheikh ul-Alam International', 'city' => 'Srinagar', 'cc' => 'IN', 'cn' => 'India'),
+                'LKO' => array('name' => 'Chaudhary Charan Singh International', 'city' => 'Lucknow', 'cc' => 'IN', 'cn' => 'India'),
+                'IXC' => array('name' => 'Shaheed Bhagat Singh International', 'city' => 'Chandigarh', 'cc' => 'IN', 'cn' => 'India'),
+                'GAU' => array('name' => 'Lokpriya Gopinath Bordoloi International', 'city' => 'Guwahati', 'cc' => 'IN', 'cn' => 'India'),
+                'BBI' => array('name' => 'Biju Patnaik International', 'city' => 'Bhubaneswar', 'cc' => 'IN', 'cn' => 'India'),
+                'IXB' => array('name' => 'Bagdogra Airport', 'city' => 'Bagdogra', 'cc' => 'IN', 'cn' => 'India'),
+                'CJB' => array('name' => 'Coimbatore International', 'city' => 'Coimbatore', 'cc' => 'IN', 'cn' => 'India'),
+                'IXM' => array('name' => 'Madurai Airport', 'city' => 'Madurai', 'cc' => 'IN', 'cn' => 'India'),
+                'TRZ' => array('name' => 'Tiruchirappalli International', 'city' => 'Tiruchirappalli', 'cc' => 'IN', 'cn' => 'India'),
+                'IXE' => array('name' => 'Mangaluru International', 'city' => 'Mangaluru', 'cc' => 'IN', 'cn' => 'India'),
+                'PAT' => array('name' => 'Jay Prakash Narayan Airport', 'city' => 'Patna', 'cc' => 'IN', 'cn' => 'India'),
+                'VNS' => array('name' => 'Lal Bahadur Shastri International', 'city' => 'Varanasi', 'cc' => 'IN', 'cn' => 'India'),
+                'VTZ' => array('name' => 'Visakhapatnam Airport', 'city' => 'Visakhapatnam', 'cc' => 'IN', 'cn' => 'India'),
+                'IDR' => array('name' => 'Devi Ahilyabai Holkar Airport', 'city' => 'Indore', 'cc' => 'IN', 'cn' => 'India'),
+                'NAG' => array('name' => 'Dr. Babasaheb Ambedkar International', 'city' => 'Nagpur', 'cc' => 'IN', 'cn' => 'India'),
+            );
+        }
+
+        $parts = array_values(array_filter(array_map('trim', explode('|', (string)$rawAirportName)), static function($p) {
+            return $p !== '';
+        }));
+        $base = $catalog[$code] ?? array();
+        $isDomestic = $this->isDomesticAirport($code);
+
+        $airportName = !empty($parts[0]) ? $parts[0] : (!empty($base['name']) ? $base['name'] : ($code ? ($code . ' Airport') : ''));
+        $city        = !empty($parts[1]) ? $parts[1] : (!empty($base['city']) ? $base['city'] : $code);
+        $countryCode = !empty($parts[2]) ? strtoupper($parts[2]) : (!empty($base['cc']) ? $base['cc'] : ($isDomestic ? 'IN' : ''));
+        $countryName = !empty($parts[3]) ? $parts[3] : (!empty($base['cn']) ? $base['cn'] : ($isDomestic ? 'India' : ''));
+
+        $labelParts = array_values(array_filter(array($airportName, $city, $countryCode, $countryName), static function($v) {
+            return trim((string)$v) !== '';
+        }));
+        $fullLabel = implode(' | ', $labelParts);
+        if ($code !== '') {
+            $fullLabel = ($fullLabel !== '' ? ($fullLabel . ' ') : '') . '(' . $code . ')';
+        }
+
+        return array(
+            'code'         => $code,
+            'airport_name' => $airportName,
+            'city'         => $city,
+            'country_code' => $countryCode,
+            'country_name' => $countryName,
+            'full_label'   => $fullLabel,
+        );
+    }
+
+    /**
+     * Format aircraft model from Benzy IATA EquipmentType code & AirCraft label without overwriting Airbus with Boeing.
+     */
+    public function formatEquipmentName($equipmentType = '', $airCraft = '') {
+        $eq = strtoupper(trim((string)$equipmentType));
+        $ac = trim((string)$airCraft);
+
+        static $eqMap = array(
+            '319' => 'Airbus A319',
+            '320' => 'Airbus A320',
+            '321' => 'Airbus A321',
+            '32A' => 'Airbus A320',
+            '32B' => 'Airbus A321',
+            '32N' => 'Airbus A320neo',
+            '32Q' => 'Airbus A321neo',
+            '20N' => 'Airbus A320neo',
+            '21N' => 'Airbus A321neo',
+            '332' => 'Airbus A330-200',
+            '333' => 'Airbus A330-300',
+            '338' => 'Airbus A330-800',
+            '339' => 'Airbus A330-900',
+            '359' => 'Airbus A350-900',
+            '35K' => 'Airbus A350-1000',
+            '388' => 'Airbus A380',
+            '737' => 'Boeing 737',
+            '738' => 'Boeing 737-800',
+            '73H' => 'Boeing 737-800',
+            '73G' => 'Boeing 737-700',
+            '739' => 'Boeing 737-900',
+            '7M8' => 'Boeing 737 MAX 8',
+            '73M' => 'Boeing 737 MAX',
+            '772' => 'Boeing 777-200',
+            '77W' => 'Boeing 777-300ER',
+            '77L' => 'Boeing 777-200LR',
+            '787' => 'Boeing 787',
+            '788' => 'Boeing 787-8',
+            '789' => 'Boeing 787-9',
+            '78X' => 'Boeing 787-10',
+            'AT7' => 'ATR 72',
+            'ATR' => 'ATR 72',
+            'DH8' => 'De Havilland Dash 8',
+            'E90' => 'Embraer E190',
+        );
+
+        if ($eq !== '' && isset($eqMap[$eq])) {
+            return $eqMap[$eq];
+        }
+        if ($ac !== '' && strtoupper($ac) !== 'BOEING' && stripos($ac, 'JET') === false) {
+            return $ac;
+        }
+        if ($eq !== '' && $eq !== '0') {
+            return $ac !== '' ? ($ac . ' (' . $eq . ')') : $eq;
+        }
+        return $ac;
+    }
+
+    /**
+     * Normalize baggage string into 'Adult - XX Kg' (preserving explicit '0 Kg' when passed).
+     */
+    public function formatBaggageLabel($rawBag = '', $prefix = 'Adult - ', $defaultValue = '') {
+        $val = trim((string)$rawBag);
+        if ($val === '') {
+            $val = trim((string)$defaultValue);
+        }
+        if ($val === '') {
+            return '';
+        }
+        if (stripos($val, 'Adult') === 0) {
+            $val = preg_replace('/^Adult\s*-\s*/i', '', $val);
+        }
+        if (strpos($val, ',') !== false) {
+            $val = trim(explode(',', $val)[0]);
+        }
+        $val = preg_replace('/^(?:Check[-\s]*in\s+Baggage|Free\s+(?:Checked\s+)?Baggage(?:\s+Allowance)?|Cabin\s+Baggage|Hand\s+Baggage|Baggage)\s*[:\-]?\s*/i', '', $val);
+        $val = preg_replace('/(\d+)\s*k[gG]s?/i', '$1 Kg', $val);
+        $val = preg_replace('/\s+/', ' ', trim($val));
+        if ($val === '') {
+            return '';
+        }
+        return $prefix . $val;
+    }
+
+    /**
+     * Extract real check-in & cabin baggage from Benzy SSR list (Type='2', Charge=0) and Journey Inclusions.
+     */
+    public function extractJourneyBaggage($journey, $ssrList = array(), $tripOrder = 1, $fallbackCheckin = '', $fallbackCabin = '7 Kg') {
+        $checkin = '';
+        $cabin   = '';
+
+        // 1. Live free SSR baggage (Benzy puts e.g. Type:'2', Description:'30 Kg,07 Kg', Charge:0.0)
+        if (!empty($ssrList) && is_array($ssrList)) {
+            $ssrMatched = '';
+            $ssrFallback = '';
+            foreach ($ssrList as $item) {
+                if (!is_array($item)) continue;
+                $type = (string)($item['Type'] ?? '');
+                $charge = (float)($item['Charge'] ?? ($item['Amount'] ?? 0));
+                if ($type !== '2' || $charge > 0) {
+                    continue;
+                }
+                $ptc = strtoupper(trim((string)($item['PTC'] ?? 'ADT')));
+                if ($ptc !== '' && $ptc !== 'ADT') {
+                    continue;
+                }
+                $desc = trim((string)($item['Description'] ?? ($item['Baggage'] ?? ($item['Piece'] ?? ''))));
+                if ($desc === '' || stripos($desc, 'NO BAGGAGE') !== false && !preg_match('/\d/', $desc)) {
+                    continue;
+                }
+                $itemTripId = isset($item['TripType']) ? (int)$item['TripType'] : (isset($item['OrderID']) ? (int)$item['OrderID'] : 0);
+                if ($itemTripId > 0 && $itemTripId === (int)$tripOrder) {
+                    $ssrMatched = $desc;
+                    break;
+                }
+                if ($ssrFallback === '') {
+                    $ssrFallback = $desc;
+                }
+            }
+            $chosenSsr = $ssrMatched !== '' ? $ssrMatched : $ssrFallback;
+            if ($chosenSsr !== '') {
+                $parts = array_values(array_filter(array_map('trim', explode(',', $chosenSsr)), static function($p) {
+                    return $p !== '';
+                }));
+                if (!empty($parts[0])) {
+                    $p0 = preg_replace('/^(?:Check[-\s]*in\s+Baggage|Free\s+(?:Checked\s+)?Baggage(?:\s+Allowance)?|Baggage)\s*[:\-]?\s*/i', '', $parts[0]);
+                    $checkin = trim(preg_replace('/^0*(\d+)\s*k[g|G]s?/i', '$1 Kg', $p0));
+                }
+                if (!empty($parts[1])) {
+                    $p1 = preg_replace('/^(?:Cabin\s+Baggage|Hand\s+Baggage|Baggage)\s*[:\-]?\s*/i', '', $parts[1]);
+                    $cabin = trim(preg_replace('/^0*(\d+)\s*k[g|G]s?/i', '$1 Kg', $p1));
+                }
+            }
+        }
+
+        // 2. Journey Inclusions / Segment fields
+        $rawInclusions = array();
+        if (!empty($journey['Inclusions']['Baggage'])) {
+            $rawInclusions[] = $journey['Inclusions']['Baggage'];
+        }
+        if (!empty($journey['Segments'][0]['Flight']['Baggage'])) {
+            $rawInclusions[] = $journey['Segments'][0]['Flight']['Baggage'];
+        }
+        if (!empty($journey['Segments'][0]['Baggage'])) {
+            $rawInclusions[] = $journey['Segments'][0]['Baggage'];
+        }
+        foreach ($rawInclusions as $inc) {
+            $incStr = trim((string)$inc);
+            if ($incStr === '') continue;
+            // Search payloads often concatenate per-segment baggage as '30 Kg|30 Kg' or '30 Kg,07 Kg'
+            if (strpos($incStr, '|') !== false) {
+                $pipeParts = array_values(array_filter(array_map('trim', explode('|', $incStr)), static function($p) {
+                    return $p !== '';
+                }));
+                $incStr = $pipeParts[0] ?? $incStr;
+            }
+            $commaParts = array_values(array_filter(array_map('trim', explode(',', $incStr)), static function($p) {
+                return $p !== '';
+            }));
+            if ($checkin === '' && !empty($commaParts[0])) {
+                $checkin = preg_replace('/^0*(\d+)\s*k[g|G]s?/i', '$1 Kg', $commaParts[0]);
+            }
+            if ($cabin === '' && !empty($commaParts[1])) {
+                $cabin = preg_replace('/^0*(\d+)\s*k[g|G]s?/i', '$1 Kg', $commaParts[1]);
+            }
+            if ($checkin !== '') break;
+        }
+
+        if ($checkin === '' && trim((string)$fallbackCheckin) !== '') {
+            $checkin = trim((string)$fallbackCheckin);
+        }
+        if ($cabin === '' && trim((string)$fallbackCabin) !== '') {
+            $cabin = trim((string)$fallbackCabin);
+        }
+
+        return array(
+            'checkin'       => $checkin,
+            'cabin'         => $cabin,
+            'checkin_label' => $this->formatBaggageLabel($checkin, 'Adult - ', ''),
+            'cabin_label'   => $this->formatBaggageLabel($cabin, 'Adult - ', '7 Kg'),
+        );
+    }
+
+    /**
+     * Format duration string or layover minutes cleanly (e.g. '01h:20m' -> '01h:20m' or '80' -> '01h:20m').
+     */
+    protected function formatLayoverDuration($rawDuration, $arrRawTime = '', $nextDepRawTime = '') {
+        $raw = trim((string)$rawDuration);
+        if ($raw !== '') {
+            if (preg_match('/^(\d{1,2}):(\d{2})$/', $raw, $m)) {
+                return sprintf('%02dh:%02dm', (int)$m[1], (int)$m[2]);
+            }
+            if (preg_match('/(\d+)\s*h(?:r|rs|our|ours)?\s*[:\s]*(\d+)?\s*m?/i', $raw, $m)) {
+                return sprintf('%02dh:%02dm', (int)$m[1], (int)($m[2] ?? 0));
+            }
+            if (ctype_digit($raw) && (int)$raw > 0) {
+                $mins = (int)$raw;
+                return sprintf('%02dh:%02dm', intdiv($mins, 60), $mins % 60);
+            }
+            return $raw;
+        }
+        if ($arrRawTime !== '' && $nextDepRawTime !== '') {
+            // Consecutive segments share the SAME connection airport timezone
+            $t1 = strtotime($arrRawTime);
+            $t2 = strtotime($nextDepRawTime);
+            if ($t1 !== false && $t2 !== false && $t2 > $t1) {
+                $mins = (int)round(($t2 - $t1) / 60);
+                if ($mins > 0 && $mins < 4320) {
+                    return sprintf('%02dh:%02dm', intdiv($mins, 60), $mins % 60);
+                }
+            }
+        }
+        return '';
+    }
+
+    /**
+     * Normalize terminal display without double 'Terminal' prefix or blank clutter.
+     */
+    public function normalizeTerminalDisplay($rawTerm) {
+        $t = trim((string)$rawTerm);
+        if ($t === '' || $t === '-' || strtoupper($t) === 'NULL') {
+            return '';
+        }
+        if (stripos($t, 'Terminal') === 0 || stripos($t, 'T') === 0 && ctype_digit(substr($t, 1))) {
+            return stripos($t, 'Terminal') === 0 ? $t : ('Terminal ' . substr($t, 1));
+        }
+        return 'Terminal ' . $t;
+    }
+
+    /**
+     * Extract normalized per-leg segments and same-airport layover metadata from a Benzy Journey object.
+     */
+    public function extractJourneySegments($journey, $fallbackFrom = '', $fallbackTo = '', $checkinLabel = '', $cabinLabel = 'Adult - 7 Kg') {
+        $segments = array();
+        $layovers = array();
+        $connections = (!empty($journey['Connections']) && is_array($journey['Connections'])) ? $journey['Connections'] : array();
+        $rawSegments = (!empty($journey['Segments']) && is_array($journey['Segments'])) ? $journey['Segments'] : array();
+
+        foreach ($rawSegments as $sIdx => $segItem) {
+            if (!is_array($segItem)) continue;
+            $f = (!empty($segItem['Flight']) && is_array($segItem['Flight'])) ? $segItem['Flight'] : $segItem;
+
+            $segAirlineName = !empty($f['Airline']) ? trim(explode('|', (string)$f['Airline'])[0]) : '';
+            $rawFn = trim((string)($f['FlightNo'] ?? ($f['flight_number'] ?? '')));
+            $segCode = $this->extractCarrierCode($f['VAC'] ?? ($f['MAC'] ?? ($f['OAC'] ?? ($f['airline_code'] ?? ''))));
+            if ($segCode === '' && $rawFn !== '') {
+                $segCode = $this->extractAirlineCode($rawFn, $segAirlineName);
+            }
+            if ($segCode === '' && $segAirlineName !== '') {
+                $segCode = $this->extractAirlineCode('', $segAirlineName);
+            }
+            $segCode = $segCode ?: 'SG';
+            $airlineMeta = $this->getAirlineMeta($segCode, $segAirlineName);
+
+            $cleanFn = preg_replace('/\s+/', '', $rawFn);
+            if ($cleanFn !== '') {
+                if (ctype_digit($cleanFn)) {
+                    $flightNumber = $segCode . '-' . $cleanFn;
+                } elseif (preg_match('/^([A-Z0-9]{2})[-\s]+([A-Z0-9]+)$/i', $rawFn, $fnMatch)) {
+                    $flightNumber = strtoupper($fnMatch[1]) . '-' . strtoupper($fnMatch[2]);
+                } elseif (preg_match('/^([A-Z][A-Z0-9]|[A-Z0-9][A-Z])(\d+[A-Z]?)$/i', $cleanFn, $fnMatch)) {
+                    $flightNumber = strtoupper($fnMatch[1]) . '-' . strtoupper($fnMatch[2]);
+                } elseif (stripos($cleanFn, $segCode) === 0 && strlen($cleanFn) > strlen($segCode)) {
+                    $flightNumber = $segCode . '-' . ltrim(substr($cleanFn, strlen($segCode)), '-');
+                } else {
+                    $flightNumber = $segCode . '-' . ltrim($cleanFn, '-');
+                }
+            } else {
+                $flightNumber = $segCode;
+            }
+
+            $fromCode = strtoupper(trim((string)($f['DepartureCode'] ?? ($f['DepartureAirport'] ?? ($f['from_code'] ?? ($sIdx === 0 ? $fallbackFrom : ''))))));
+            $toCode   = strtoupper(trim((string)($f['ArrivalCode'] ?? ($f['ArrivalAirport'] ?? ($f['to_code'] ?? $fallbackTo)))));
+
+            $fromMeta = $this->getAirportMeta($fromCode, $f['DepAirportName'] ?? ($f['from_airport'] ?? ''));
+            $toMeta   = $this->getAirportMeta($toCode, $f['ArrAirportName'] ?? ($f['to_airport'] ?? ''));
+
+            $depRaw = trim((string)($f['DepartureTime'] ?? ($f['departure_raw'] ?? '')));
+            $arrRaw = trim((string)($f['ArrivalTime'] ?? ($f['arrival_raw'] ?? '')));
+            $depTime = !empty($f['departure_time']) ? trim((string)$f['departure_time']) : ($depRaw !== '' && strtotime($depRaw) !== false ? date('H:i', strtotime($depRaw)) : '');
+            $arrTime = !empty($f['arrival_time']) ? trim((string)$f['arrival_time']) : ($arrRaw !== '' && strtotime($arrRaw) !== false ? date('H:i', strtotime($arrRaw)) : '');
+            $depDate = !empty($f['departure_date']) ? trim((string)$f['departure_date']) : ($depRaw !== '' && strtotime($depRaw) !== false ? date('Y-m-d', strtotime($depRaw)) : '');
+            $arrDate = !empty($f['arrival_date']) ? trim((string)$f['arrival_date']) : ($arrRaw !== '' && strtotime($arrRaw) !== false ? date('Y-m-d', strtotime($arrRaw)) : '');
+
+            $eqType  = trim((string)($f['EquipmentType'] ?? ($f['equipment_type'] ?? '')));
+            $rawAc   = trim((string)($f['AirCraft'] ?? ($f['Aircraft'] ?? ($f['aircraft'] ?? ''))));
+            $acName  = $this->formatEquipmentName($eqType, $rawAc);
+
+            $cabinCode = strtoupper(trim((string)($f['Cabin'] ?? ($f['cabin_class'] ?? 'Economy'))));
+            $cabinLabel = ($cabinCode === 'B' || $cabinCode === 'BUSINESS') ? 'Business' : (($cabinCode === 'F' || $cabinCode === 'FIRST') ? 'First' : (($cabinCode === 'PE' || $cabinCode === 'PREMIUM ECONOMY') ? 'Premium Economy' : 'Economy'));
+
+            $segCheckin = !empty($f['checkin_baggage']) ? (string)$f['checkin_baggage'] : (!empty($segItem['Baggage']) ? $this->formatBaggageLabel($segItem['Baggage']) : $checkinLabel);
+            $segCabin   = !empty($f['cabin_baggage']) ? (string)$f['cabin_baggage'] : $cabinLabel;
+
+            $segments[] = array(
+                'airline_code'       => $segCode,
+                'airline_name'       => $airlineMeta['name'],
+                'airline_logo'       => $airlineMeta['logo'],
+                'flight_number'      => $flightNumber,
+                'from_code'          => $fromCode,
+                'from_airport'       => $fromMeta['airport_name'],
+                'from_city'          => $fromMeta['city'],
+                'from_country_code'  => $fromMeta['country_code'],
+                'from_country_name'  => $fromMeta['country_name'],
+                'from_full_label'    => $fromMeta['full_label'],
+                'from_terminal'      => $this->normalizeTerminalDisplay($f['DepartureTerminal'] ?? ($f['from_terminal'] ?? '')),
+                'to_code'            => $toCode,
+                'to_airport'         => $toMeta['airport_name'],
+                'to_city'            => $toMeta['city'],
+                'to_country_code'    => $toMeta['country_code'],
+                'to_country_name'    => $toMeta['country_name'],
+                'to_full_label'      => $toMeta['full_label'],
+                'to_terminal'        => $this->normalizeTerminalDisplay($f['ArrivalTerminal'] ?? ($f['to_terminal'] ?? '')),
+                'departure_raw'      => $depRaw,
+                'arrival_raw'        => $arrRaw,
+                'departure_time'     => $depTime,
+                'arrival_time'       => $arrTime,
+                'departure_date'     => $depDate,
+                'arrival_date'       => $arrDate,
+                'duration'           => trim((string)($f['Duration'] ?? ($f['duration'] ?? ''))),
+                'aircraft'           => $acName,
+                'equipment_type'     => $eqType,
+                'cabin_class'        => $cabinLabel,
+                'checkin_baggage'    => $segCheckin,
+                'cabin_baggage'      => $segCabin,
+                'refundable'         => isset($f['Refundable']) ? (strtoupper((string)$f['Refundable']) === 'Y') : true,
+            );
+        }
+
+        // Compute layovers between consecutive live segments
+        $segCount = count($segments);
+        for ($i = 0; $i < $segCount - 1; $i++) {
+            $currSeg = $segments[$i];
+            $nextSeg = $segments[$i + 1];
+            $connRaw = $connections[$i] ?? array();
+            $connCode = strtoupper(trim((string)($connRaw['Airport'] ?? ($currSeg['to_code'] ?: $nextSeg['from_code']))));
+            $connMeta = $this->getAirportMeta(
+                $connCode,
+                $connRaw['ArrAirportName'] ?? ($connRaw['AirportName'] ?? ($currSeg['to_full_label'] ?: $nextSeg['from_full_label']))
+            );
+            $layDur = $this->formatLayoverDuration(
+                $connRaw['Duration'] ?? '',
+                $currSeg['arrival_raw'],
+                $nextSeg['departure_raw']
+            );
+            $layovers[] = array(
+                'airport_code'    => $connCode,
+                'airport_name'    => $connMeta['airport_name'],
+                'city'            => $connMeta['city'],
+                'country_code'    => $connMeta['country_code'],
+                'country_name'    => $connMeta['country_name'],
+                'full_label'      => $connMeta['full_label'],
+                'duration'        => $layDur,
+                'change_terminal' => (!empty($currSeg['to_terminal']) && !empty($nextSeg['from_terminal']) && $currSeg['to_terminal'] !== $nextSeg['from_terminal']),
+            );
+        }
+
+        return array(
+            'segments' => $segments,
+            'layovers' => $layovers,
+        );
+    }
+
+    /**
+     * Resolve display-ready segments & layovers for Review, Addons, and Payment views.
+     * Uses real Benzy segment/connection arrays whenever present, never fabricating intermediate timings or flight numbers.
+     */
+    public function resolveFlightDisplaySegments($flightData) {
+        if (empty($flightData) || !is_array($flightData)) {
+            return array('has_real_segments' => false, 'segments' => array(), 'layovers' => array());
+        }
+
+        $checkinDefault = !empty($flightData['checkin_baggage'])
+            ? $this->formatBaggageLabel($flightData['checkin_baggage'], 'Adult - ', '')
+            : (!empty($flightData['baggage']) ? $this->formatBaggageLabel($flightData['baggage'], 'Adult - ', '') : '');
+        $cabinDefault = !empty($flightData['cabin_baggage'])
+            ? $this->formatBaggageLabel($flightData['cabin_baggage'], 'Adult - ', '7 Kg')
+            : 'Adult - 7 Kg';
+
+        $rawSegs = !empty($flightData['segments']) && is_array($flightData['segments']) ? $flightData['segments'] : array();
+        $connections = !empty($flightData['connections']) && is_array($flightData['connections']) ? $flightData['connections'] : array();
+
+        if (!empty($rawSegs)) {
+            // Check whether already normalized or still raw Benzy Segments/Flight structure
+            if (isset($rawSegs[0]['flight_number']) && isset($rawSegs[0]['departure_time']) && $rawSegs[0]['departure_time'] !== '') {
+                $segments = array();
+                foreach ($rawSegs as $s) {
+                    if (!is_array($s)) continue;
+                    $fromCode = strtoupper(trim((string)($s['from_code'] ?? '')));
+                    $toCode   = strtoupper(trim((string)($s['to_code'] ?? '')));
+                    $fromMeta = $this->getAirportMeta($fromCode, $s['from_full_label'] ?? ($s['from_airport'] ?? ''));
+                    $toMeta   = $this->getAirportMeta($toCode, $s['to_full_label'] ?? ($s['to_airport'] ?? ''));
+                    if (empty($s['from_full_label'])) $s['from_full_label'] = $fromMeta['full_label'];
+                    if (empty($s['to_full_label'])) $s['to_full_label'] = $toMeta['full_label'];
+                    if (empty($s['from_airport'])) $s['from_airport'] = $fromMeta['airport_name'];
+                    if (empty($s['to_airport'])) $s['to_airport'] = $toMeta['airport_name'];
+                    if (empty($s['from_city'])) $s['from_city'] = $fromMeta['city'];
+                    if (empty($s['to_city'])) $s['to_city'] = $toMeta['city'];
+                    if (empty($s['checkin_baggage']) && $checkinDefault !== '') $s['checkin_baggage'] = $checkinDefault;
+                    if (empty($s['cabin_baggage'])) $s['cabin_baggage'] = $cabinDefault;
+                    if (!empty($s['equipment_type']) && (empty($s['aircraft']) || stripos($s['aircraft'], 'JET') !== false)) {
+                        $s['aircraft'] = $this->formatEquipmentName($s['equipment_type'], $s['aircraft'] ?? '');
+                    }
+                    $segments[] = $s;
+                }
+                $layovers = !empty($flightData['layovers']) && is_array($flightData['layovers']) ? $flightData['layovers'] : array();
+                if (empty($layovers) && count($segments) > 1) {
+                    $rebuilt = $this->extractJourneySegments(
+                        array('Segments' => $segments, 'Connections' => $connections),
+                        $flightData['from_code'] ?? '',
+                        $flightData['to_code'] ?? '',
+                        $checkinDefault,
+                        $cabinDefault
+                    );
+                    $layovers = $rebuilt['layovers'];
+                }
+                return array(
+                    'has_real_segments' => !empty($segments),
+                    'segments'          => $segments,
+                    'layovers'          => $layovers,
+                );
+            }
+
+            // Raw Benzy Segments structure (from Search POST / GetExpSearch / GetSPricer)
+            $extracted = $this->extractJourneySegments(
+                array('Segments' => $rawSegs, 'Connections' => $connections),
+                $flightData['from_code'] ?? '',
+                $flightData['to_code'] ?? '',
+                $checkinDefault,
+                $cabinDefault
+            );
+            if (!empty($extracted['segments'])) {
+                return array(
+                    'has_real_segments' => true,
+                    'segments'          => $extracted['segments'],
+                    'layovers'          => $extracted['layovers'],
+                );
+            }
+        }
+
+        // Single-leg honest fallback using only live top-level fields (never inventing fake intermediate leg timings)
+        $fromCode = strtoupper(trim((string)($flightData['from_code'] ?? '')));
+        $toCode   = strtoupper(trim((string)($flightData['to_code'] ?? '')));
+        $fromMeta = $this->getAirportMeta($fromCode, $flightData['from_airport'] ?? '');
+        $toMeta   = $this->getAirportMeta($toCode, $flightData['to_airport'] ?? '');
+        $aCode    = strtoupper(trim((string)($flightData['airline_code'] ?? $this->extractAirlineCode($flightData['flight_number'] ?? '', $flightData['airline_name'] ?? ''))));
+        $aMeta    = $this->getAirlineMeta($aCode, $flightData['airline_name'] ?? '');
+
+        $viaCode = strtoupper(trim((string)($flightData['via'] ?? ($flightData['Via'] ?? ''))));
+        $connFirst = $connections[0] ?? array();
+        if ($viaCode === '' && !empty($connFirst['Airport'])) {
+            $viaCode = strtoupper(trim((string)$connFirst['Airport']));
+        }
+        $viaMeta = $viaCode !== '' ? $this->getAirportMeta($viaCode, $connFirst['ArrAirportName'] ?? ($connFirst['AirportName'] ?? '')) : null;
+        $viaDur  = !empty($connFirst['Duration']) ? $this->formatLayoverDuration($connFirst['Duration']) : '';
+
+        return array(
+            'has_real_segments' => false,
+            'via_meta'          => $viaMeta,
+            'via_duration'      => $viaDur,
+            'segments'          => array(
+                array(
+                    'airline_code'      => $aCode,
+                    'airline_name'      => !empty($flightData['airline_name']) ? $flightData['airline_name'] : $aMeta['name'],
+                    'airline_logo'      => !empty($flightData['airline_logo']) ? $flightData['airline_logo'] : $aMeta['logo'],
+                    'flight_number'     => (string)($flightData['flight_number'] ?? $aCode),
+                    'from_code'         => $fromCode,
+                    'from_airport'      => $fromMeta['airport_name'],
+                    'from_city'         => $fromMeta['city'],
+                    'from_country_code' => $fromMeta['country_code'],
+                    'from_country_name' => $fromMeta['country_name'],
+                    'from_full_label'   => $fromMeta['full_label'],
+                    'from_terminal'     => $this->normalizeTerminalDisplay($flightData['from_terminal'] ?? ''),
+                    'to_code'           => $toCode,
+                    'to_airport'        => $toMeta['airport_name'],
+                    'to_city'           => $toMeta['city'],
+                    'to_country_code'   => $toMeta['country_code'],
+                    'to_country_name'   => $toMeta['country_name'],
+                    'to_full_label'     => $toMeta['full_label'],
+                    'to_terminal'       => $this->normalizeTerminalDisplay($flightData['to_terminal'] ?? ''),
+                    'departure_raw'     => '',
+                    'arrival_raw'       => '',
+                    'departure_time'    => (string)($flightData['departure_time'] ?? ''),
+                    'arrival_time'      => (string)($flightData['arrival_time'] ?? ''),
+                    'departure_date'    => (string)($flightData['departure_date'] ?? ''),
+                    'arrival_date'      => (string)($flightData['arrival_date'] ?? ($flightData['departure_date'] ?? '')),
+                    'duration'          => (string)($flightData['duration'] ?? ''),
+                    'aircraft'          => $this->formatEquipmentName('', $flightData['aircraft'] ?? ''),
+                    'equipment_type'    => '',
+                    'cabin_class'       => (string)($flightData['cabin_class'] ?? 'Economy'),
+                    'checkin_baggage'   => $checkinDefault,
+                    'cabin_baggage'     => $cabinDefault,
+                    'refundable'        => isset($flightData['refundable']) ? (bool)$flightData['refundable'] : true,
+                ),
+            ),
+            'layovers' => array(),
+        );
+    }
+
+    /**
+     * Execute SmartPricer -> GetSPricer with automatic live FlightInfo recovery & segment hydration.
+     */
+    public function resolveLiveFlightReview($tui, $searchTui, $spOnwardHint, $onwardIndex, $isRoundtrip, $fromCode, $toCode, $spReturnHint, $returnIndex, $isMulticity = false, $multiTrips = array(), $spTripTypeOverride = '', $returnTui = '', $adults = 1, $children = 0, $infants = 0, $price = 0) {
+        $spRes = @$this->smartPricer($tui, $spOnwardHint, $onwardIndex, $isRoundtrip, $fromCode, $toCode, $spReturnHint, $returnIndex, $isMulticity, $multiTrips, $spTripTypeOverride, $returnTui);
+
+        $activeTui = $tui;
+        $flightDetails = null;
+        if (!empty($spRes) && (empty($spRes['Code']) || in_array((string)$spRes['Code'], array('200', '1500'), true)) && !empty($spRes['Trips'])) {
+            if (!empty($spRes['TUI'])) {
+                $activeTui = $spRes['TUI'];
+            }
+            $flightDetails = $this->getSPricer($activeTui, $price, $fromCode, $toCode, $isRoundtrip, $adults, $children, $infants);
+        }
+
+        if (empty($flightDetails) || empty($flightDetails['from_code'])) {
+            if (!empty($spRes) && empty($spRes['is_simulated'])) {
+                $flightDetails = $this->parseSingleFlightReview($spRes, $activeTui);
+            }
+        }
+
+        // Synchronous FlightInfo fallback / segment hydration when GetSPricer simulated or lacked multi-segments
+        $needFlightInfo = empty($flightDetails)
+            || !empty($flightDetails['is_simulated'])
+            || empty($flightDetails['segments'])
+            || ($isRoundtrip && empty($flightDetails['return_trip']['segments']));
+
+        if ($needFlightInfo && !empty($searchTui) && !$isMulticity) {
+            $fiRaw = @$this->getFlightInfo($searchTui, $spOnwardHint, $onwardIndex, $isRoundtrip, $fromCode, $toCode, $spReturnHint, $returnIndex, $spTripTypeOverride, $returnTui);
+            if (!empty($fiRaw) && empty($fiRaw['is_simulated']) && !empty($fiRaw['Trips'][0]['Journey'][0]['Segments'][0]['Flight'])) {
+                $fiParsed = $this->parseSingleFlightReview($fiRaw, $activeTui ?: $searchTui);
+                if (!empty($fiParsed) && is_array($fiParsed)) {
+                    if (empty($flightDetails) || !empty($flightDetails['is_simulated'])) {
+                        if (!empty($activeTui)) {
+                            $fiParsed['tui'] = $activeTui;
+                            $fiParsed['TUI'] = $activeTui;
+                        }
+                        $flightDetails = $fiParsed;
+                    } else {
+                        // Preserve live GetSPricer prices while hydrating missing segments/baggage/aircraft/return_trip
+                        foreach (array('segments', 'layovers', 'connections', 'via', 'aircraft', 'checkin_baggage', 'cabin_baggage', 'from_terminal', 'to_terminal', 'arrival_date') as $hf) {
+                            if (empty($flightDetails[$hf]) && !empty($fiParsed[$hf])) {
+                                $flightDetails[$hf] = $fiParsed[$hf];
+                            }
+                        }
+                        if ($isRoundtrip && !empty($fiParsed['return_trip'])) {
+                            if (empty($flightDetails['return_trip'])) {
+                                $flightDetails['return_trip'] = $fiParsed['return_trip'];
+                            } else {
+                                foreach (array('segments', 'layovers', 'connections', 'via', 'aircraft', 'checkin_baggage', 'cabin_baggage', 'from_terminal', 'to_terminal', 'arrival_date') as $hf) {
+                                    if (empty($flightDetails['return_trip'][$hf]) && !empty($fiParsed['return_trip'][$hf])) {
+                                        $flightDetails['return_trip'][$hf] = $fiParsed['return_trip'][$hf];
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!empty($flightDetails['tui'])) {
+            $activeTui = $flightDetails['tui'];
+        } elseif (!empty($flightDetails['TUI'])) {
+            $activeTui = $flightDetails['TUI'];
+        }
+
+        return array(
+            'flight_details' => $flightDetails,
+            'tui'            => $activeTui,
+            'sp_res'         => $spRes,
+        );
+    }
+
+    /**
+     * Hydrate free check-in / cabin baggage from /Flights/SSR when GetSPricer lacked it.
+     */
+    public function applyFreeSsrBaggage($flightData, $ssrResponse, $tripOrder = 1) {
+        if (empty($flightData) || !is_array($flightData) || empty($ssrResponse) || !is_array($ssrResponse)) {
+            return $flightData;
+        }
+        $ssrList = array();
+        if (!empty($ssrResponse['SSR']) && is_array($ssrResponse['SSR'])) {
+            $ssrList = $ssrResponse['SSR'];
+        } elseif (!empty($ssrResponse['Trips'][0]['Journey'][0]['Segments'][0]['SSR']) && is_array($ssrResponse['Trips'][0]['Journey'][0]['Segments'][0]['SSR'])) {
+            $ssrList = $ssrResponse['Trips'][0]['Journey'][0]['Segments'][0]['SSR'];
+        }
+        if (empty($ssrList)) {
+            return $flightData;
+        }
+        $bag = $this->extractJourneyBaggage(array(), $ssrList, $tripOrder, '', '');
+        if ($bag['checkin_label'] !== '' && (empty($flightData['checkin_baggage']) || stripos($flightData['checkin_baggage'], '15Kg') !== false && stripos($bag['checkin_label'], '15 Kg') === false)) {
+            $flightData['checkin_baggage'] = $bag['checkin_label'];
+            $flightData['baggage']         = $bag['checkin'];
+            if (!empty($flightData['segments']) && is_array($flightData['segments'])) {
+                foreach ($flightData['segments'] as &$seg) {
+                    $seg['checkin_baggage'] = $bag['checkin_label'];
+                }
+                unset($seg);
+            }
+        }
+        if ($bag['cabin_label'] !== '' && empty($flightData['cabin_baggage'])) {
+            $flightData['cabin_baggage'] = $bag['cabin_label'];
+        }
+        return $flightData;
+    }
+
+    /**
+     * Build controller-ready addons sector list using genuine segment arrays (never +18 or 12:48/14:14 fakes).
+     */
+    public function buildAddonsSectorList($flightData, $journeyType = 'onward', $fuidStart = 1) {
+        $resolved = $this->resolveFlightDisplaySegments($flightData);
+        $segments = $resolved['segments'] ?? array();
+        $stops = isset($flightData['stops']) ? (int)$flightData['stops'] : max(0, count($segments) - 1);
+        $fallbackDate = (string)($flightData['departure_date'] ?? '');
+
+        $sectors = array();
+        foreach ($segments as $idx => $seg) {
+            $orig = strtoupper(trim((string)($seg['from_code'] ?? ($flightData['from_code'] ?? ''))));
+            $dest = strtoupper(trim((string)($seg['to_code'] ?? ($flightData['to_code'] ?? ''))));
+            $alName = (string)($seg['airline_name'] ?? ($flightData['airline_name'] ?? ''));
+            $fn = (string)($seg['flight_number'] ?? ($flightData['flight_number'] ?? ''));
+            $alCode = !empty($seg['airline_code']) ? $seg['airline_code'] : $this->extractAirlineCode($fn, $alName);
+            $depTime = (string)($seg['departure_time'] ?? ($flightData['departure_time'] ?? ''));
+            $arrTime = (string)($seg['arrival_time'] ?? ($flightData['arrival_time'] ?? ''));
+            $depDate = (string)($seg['departure_date'] ?: $fallbackDate);
+            $dur = (string)($seg['duration'] ?? ($flightData['duration'] ?? ''));
+            $segStops = (count($segments) > 1 || $stops > 0) ? max(1, $stops) : 0;
+
+            $sectors[] = array(
+                'key'              => $journeyType . '_' . $idx,
+                'journey_type'     => $journeyType,
+                'segment_index'    => $idx,
+                'fuid'             => $fuidStart + $idx,
+                'origin'           => $orig,
+                'origin_city'      => (string)($seg['from_city'] ?: $orig),
+                'destination'      => $dest,
+                'destination_city' => (string)($seg['to_city'] ?: $dest),
+                'airline_code'     => $alCode,
+                'airline_name'     => $alName,
+                'flight_number'    => $fn,
+                'departure_date'   => $depDate,
+                'departure_time'   => $depTime,
+                'arrival_time'     => $arrTime,
+                'duration'         => $dur,
+                'stops'            => $segStops,
+                'stops_label'      => $segStops > 0 ? ($segStops . ' Stop') : 'Non Stop',
+                'date_label'       => ($depDate !== '' && strtotime($depDate) !== false) ? date('D, d M y', strtotime($depDate)) : '',
+                'tab_label'        => $orig . ' → ' . $dest,
+                'sub_banner_text'  => $alName . ' (' . $fn . ') • ' . $orig . ' → ' . $dest . ' • Dep: ' . $depTime . ' • Arr: ' . $arrTime,
+            );
+        }
+        return $sectors;
     }
 
     /**
@@ -3490,24 +4080,51 @@ class BenzyFlightApi {
      * Flight Information
      * Endpoint: /Flights/FlightInfo
      */
-    public function getFlightInfo($tui, $amount = 10522, $index = '6E|1', $isRoundTrip = false, $from = 'BOM', $to = 'DEL') {
+    public function getFlightInfo($tui, $amount = 10522, $index = '6E|1', $isRoundTrip = false, $from = 'BOM', $to = 'DEL', $returnAmount = 0, $returnIndex = '', $tripTypeOverride = '', $returnTui = '') {
         $token = $this->generateToken();
-        $payload = array(
-            "ClientID" => $this->getEncryptedClientId(),
-            "TripType" => $isRoundTrip ? "RT" : "ON",
-            "Trips"    => array(
-                array(
-                    "TUI"         => $tui,
-                    "Amount"      => (float)($amount ?: 10522),
-                    "Index"       => $index ?: "6E|1",
-                    "OrderID"     => 1,
-                    "ChannelCode" => null
-                )
+        $tripType = $isRoundTrip ? "RT" : "ON";
+        if (!empty($tripTypeOverride) && in_array(strtoupper($tripTypeOverride), array('RS', 'RT', 'ON'), true)) {
+            $tripType = strtoupper($tripTypeOverride);
+        }
+        $trips = array(
+            array(
+                "TUI"         => $tui,
+                "Amount"      => (float)($amount ?: 0),
+                "Index"       => $index ?: "6E|1",
+                "OrderID"     => 1,
+                "ChannelCode" => null
             )
         );
+        if ($isRoundTrip && !empty($returnIndex)) {
+            $trips[] = array(
+                "TUI"         => !empty($returnTui) ? $returnTui : $tui,
+                "Amount"      => (float)($returnAmount >= 0 ? $returnAmount : 0),
+                "Index"       => $returnIndex,
+                "OrderID"     => 2,
+                "ChannelCode" => null
+            );
+        }
 
-        $res = $this->callApi($this->flightInfoUrl, $payload, $token, 'POST', '/Flights/FlightInfo');
-        if (!empty($res['data'])) return $res['data'];
+        $payload = array(
+            "ClientID" => $this->getEncryptedClientId(),
+            "TripType" => $tripType,
+            "Trips"    => $trips
+        );
+
+        $res = $this->callApi($this->flightInfoUrl, $payload, $token, 'POST', '/Flights/FlightInfo', 12);
+        if (!empty($res['data']['Trips']) && (empty($res['data']['Code']) || in_array((string)$res['data']['Code'], array('200', '1500'), true))) {
+            return $res['data'];
+        }
+        if ($tripType === 'RS') {
+            $payload['TripType'] = 'RT';
+            $res = $this->callApi($this->flightInfoUrl, $payload, $token, 'POST', '/Flights/FlightInfo', 12);
+            if (!empty($res['data']['Trips']) && (empty($res['data']['Code']) || in_array((string)$res['data']['Code'], array('200', '1500'), true))) {
+                return $res['data'];
+            }
+        }
+        if (!empty($res['data'])) {
+            return $res['data'];
+        }
 
         $simResponse = array(
             "TUI"         => $tui,
@@ -3620,10 +4237,11 @@ class BenzyFlightApi {
                     )
                 )
             ),
-            "GeneralKeys" => null,
-            "CeilingInfo" => null,
-            "Code"        => "200",
-            "Msg"         => array("Success")
+            "GeneralKeys"  => null,
+            "CeilingInfo"  => null,
+            "is_simulated" => true,
+            "Code"         => "200",
+            "Msg"          => array("Success")
         );
         $this->updateOrLogSuccess($res['log_id'] ?? 0, 'Flights/FlightInfo', $this->flightInfoUrl, 'POST', $payload, $simResponse);
         return $simResponse;
@@ -4049,11 +4667,17 @@ class BenzyFlightApi {
                         $via = explode('|', $j['Segments'][0]['Flight']['ArrAirportName'])[0];
                     } elseif (!empty($j['via'])) {
                         $via = $j['via'];
-                    } elseif ($stops > 0) {
-                        $via = ($airlineCode === '6E' ? 'HYD' : ($airlineCode === 'AI' ? 'AMD' : 'GOX'));
                     }
-                    $depTime = !empty($j['DepartureTime']) ? date('H:i', strtotime($j['DepartureTime'])) : '06:00';
-                    $arrTime = !empty($j['ArrivalTime']) ? date('H:i', strtotime($j['ArrivalTime'])) : '08:30';
+                    if (empty($j['DepartureTime']) || empty($j['ArrivalTime'])) {
+                        continue;
+                    }
+                    $depTs = strtotime($j['DepartureTime']);
+                    $arrTs = strtotime($j['ArrivalTime']);
+                    if ($depTs === false || $arrTs === false) {
+                        continue;
+                    }
+                    $depTime = date('H:i', $depTs);
+                    $arrTime = date('H:i', $arrTs);
                     // Capture raw Benzy RS/RT pricing & pairing fields before normalization
                     $rawGrossFare = isset($j['GrossFare']) ? (float)$j['GrossFare'] : 0.0;
                     $rawNetFare   = isset($j['NetFare']) ? (float)$j['NetFare'] : 0.0;
@@ -4167,6 +4791,15 @@ class BenzyFlightApi {
                     $toAirportCode   = !empty($j['To']) ? strtoupper(trim($j['To'])) : ($segToCode ? strtoupper(trim($segToCode)) : 'BOM');
                     $returnIdentifier = isset($j['ReturnIdentifier']) ? (int)$j['ReturnIdentifier'] : (($tripIdx === 1 && !$isMulticity) ? 1 : 0);
 
+                    $searchBagInfo = $this->extractJourneyBaggage($j, array(), $tripIdx + 1, '', '');
+                    $searchFirstFlight = (!empty($j['Segments'][0]['Flight']) && is_array($j['Segments'][0]['Flight'])) ? $j['Segments'][0]['Flight'] : array();
+                    $searchAircraft = $this->formatEquipmentName(
+                        $searchFirstFlight['EquipmentType'] ?? '',
+                        $searchFirstFlight['AirCraft'] ?? ($searchFirstFlight['Aircraft'] ?? '')
+                    );
+                    $searchConnections = (!empty($j['Connections']) && is_array($j['Connections'])) ? $j['Connections'] : array();
+                    $searchFirstSeg = (!empty($j['Segments'][0]) && is_array($j['Segments'][0])) ? $j['Segments'][0] : array();
+
                     $results[] = array(
                         'tui' => !empty($j['TUI']) ? $j['TUI'] : $tui,
                         'airline_code' => $airlineCode,
@@ -4177,11 +4810,12 @@ class BenzyFlightApi {
                         'to_code' => $toAirportCode,
                         'departure_time' => $depTime,
                         'arrival_time' => $arrTime,
-                        'duration' => !empty($j['Duration']) ? trim($j['Duration']) : '02h 15m',
+                        'duration' => !empty($j['Duration']) ? trim($j['Duration']) : '',
                         'stops' => $stops,
                         'via' => $via,
                         'Via' => $via,
-                        'cabin_class' => !empty($j['Cabin']) ? $j['Cabin'] : 'Economy',
+                        'cabin_class' => !empty($j['Cabin']) ? ($j['Cabin'] === 'B' ? 'Business' : 'Economy') : 'Economy',
+                        'aircraft' => $searchAircraft,
                         'price' => $grossFare,
                         'base_fare' => $netFare,
                         'taxes' => $taxes,
@@ -4204,7 +4838,8 @@ class BenzyFlightApi {
                         })(),
                         'hold' => (!empty($j['Hold']) && ($j['Hold'] === true || $j['Hold'] === 'true' || $j['Hold'] === 1 || $j['Hold'] === '1')),
                         'hold_info' => !empty($j['HoldInfo']) ? (string)$j['HoldInfo'] : '',
-                        'baggage' => !empty($j['Inclusions']['Baggage']) ? $j['Inclusions']['Baggage'] : '15 Kg',
+                        'baggage' => $searchBagInfo['checkin'],
+                        'cabin_baggage' => $searchBagInfo['cabin'],
                         'FareClass' => !empty($j['FareClass']) ? $j['FareClass'] : '',
                         'FBC' => !empty($j['FBC']) ? $j['FBC'] : '',
                         'flight_index' => !empty($j['Index']) ? $j['Index'] : ($airlineCode . '|1'),
@@ -4215,8 +4850,9 @@ class BenzyFlightApi {
                         'leg_index' => $tripIdx + 1,
                         'is_multicity' => $isMulticity,
                         'segments' => !empty($j['Segments']) ? $j['Segments'] : array(),
-                        'departure_date' => !empty($j['DepartureTime']) ? date('Y-m-d', strtotime($j['DepartureTime'])) : '',
-                        'arrival_date' => !empty($j['ArrivalTime']) ? date('Y-m-d', strtotime($j['ArrivalTime'])) : '',
+                        'connections' => $searchConnections,
+                        'departure_date' => date('Y-m-d', $depTs),
+                        'arrival_date' => date('Y-m-d', $arrTs),
                         'vac' => $vacCode,
                         'mac' => $macCode ?: $airlineCode,
                         'MAC' => $macCode ?: $airlineCode,
@@ -4232,8 +4868,8 @@ class BenzyFlightApi {
                         'notice' => !empty($j['Notice']) ? trim((string)$j['Notice']) : '',
                         'fare_type' => !empty($j['FareType']) ? $j['FareType'] : '',
                         'FareType' => !empty($j['FareType']) ? $j['FareType'] : '',
-                        'departure_terminal' => !empty($j['DepartureTerminal']) ? $j['DepartureTerminal'] : '',
-                        'arrival_terminal' => !empty($j['ArrivalTerminal']) ? $j['ArrivalTerminal'] : '',
+                        'departure_terminal' => $this->normalizeTerminalDisplay($j['DepartureTerminal'] ?? ($searchFirstFlight['DepartureTerminal'] ?? '')),
+                        'arrival_terminal' => $this->normalizeTerminalDisplay($j['ArrivalTerminal'] ?? (!empty($searchFirstSeg) && !empty($j['Segments']) ? (end($j['Segments'])['Flight']['ArrivalTerminal'] ?? '') : '')),
                         'DepartureTerminal' => !empty($j['DepartureTerminal']) ? $j['DepartureTerminal'] : '',
                         'ArrivalTerminal' => !empty($j['ArrivalTerminal']) ? $j['ArrivalTerminal'] : '',
                         'journey_key' => !empty($j['JourneyKey']) ? $j['JourneyKey'] : '',
@@ -4259,12 +4895,12 @@ class BenzyFlightApi {
                     $via = '';
                     if ($stops > 0 && count($journey['Flights']) > 1 && !empty($journey['Flights'][0]['ArrivalAirport'])) {
                         $via = $journey['Flights'][0]['ArrivalAirport'];
-                    } elseif ($stops > 0) {
-                        $via = ($airlineCode === '6E' ? 'HYD' : ($airlineCode === 'AI' ? 'AMD' : 'GOX'));
                     }
-
-                    $depTime = isset($firstFlight['DepartureTime']) ? date('H:i', strtotime($firstFlight['DepartureTime'])) : '06:00';
-                    $arrTime = isset($lastFlight['ArrivalTime']) ? date('H:i', strtotime($lastFlight['ArrivalTime'])) : '08:30';
+                    if (empty($firstFlight['DepartureTime']) || empty($lastFlight['ArrivalTime'])) {
+                        continue;
+                    }
+                    $depTime = date('H:i', strtotime($firstFlight['DepartureTime']));
+                    $arrTime = date('H:i', strtotime($lastFlight['ArrivalTime']));
 
                     $netFare = 0.0;
                     $grossFare = 0.0;
@@ -4338,23 +4974,47 @@ class BenzyFlightApi {
             );
 
             $tripSummaries = array();
-            $sumTripGross = 0.0;
-            $sumTripNet   = 0.0;
-            $sumTripBase  = 0.0;
-            $sumTripTax   = 0.0;
+            $sumTripGross  = 0.0;
+            $sumTripNet    = 0.0;
+            $sumTripBase   = 0.0;
+            $sumTripTax    = 0.0;
+            $hasAnyRealBase = false;
+            $hasAnyRealTax  = false;
             $sumTripMarkup = 0.0;
             $sumTripComm   = 0.0;
-            $itemizedTaxes = array();
+            $taxAgg = array('fuel' => 0.0, 'udf' => 0.0, 'psf' => 0.0, 'k3' => 0.0, 'st' => 0.0, 'other_map' => array(), 'other_sum' => 0.0, 'has_ptc' => false);
+            $ssrList = (!empty($data['SSR']) && is_array($data['SSR'])) ? $data['SSR'] : array();
+            $rootGrossCheck = (!empty($data['GrossAmount']) && (float)$data['GrossAmount'] > 0) ? (float)$data['GrossAmount'] : 0.0;
 
             foreach ($data['Trips'] as $tIdx => $tripBlock) {
                 $tJourney = $tripBlock['Journey'][0] ?? null;
                 if (empty($tJourney['Segments'][0]['Flight'])) {
                     continue;
                 }
-                $tSeg    = $tJourney['Segments'][0];
-                $tFlight = $tSeg['Flight'];
-                $tFares  = isset($tSeg['Fares']) ? $tSeg['Fares'] : (isset($tJourney['Fares']) ? $tJourney['Fares'] : array());
+                $tSegsRaw    = $tJourney['Segments'];
+                $tFirstSeg   = $tSegsRaw[0];
+                $tLastSeg    = end($tSegsRaw);
+                $tFlight     = $tFirstSeg['Flight'];
+                $tLastFlight = (!empty($tLastSeg['Flight']) && is_array($tLastSeg['Flight'])) ? $tLastSeg['Flight'] : $tFlight;
                 $tAirlineCode = !empty($tFlight['VAC']) ? $tFlight['VAC'] : (!empty($tFlight['MAC']) ? $tFlight['MAC'] : '6E');
+
+                // Collect Journey-level Fares and non-empty Segment-level Fares
+                $tJourneyFares = (!empty($tJourney['Fares']) && is_array($tJourney['Fares'])) ? $tJourney['Fares'] : array();
+                $segFaresList = array();
+                foreach ($tSegsRaw as $segItemCheck) {
+                    if (!empty($segItemCheck['Fares']) && is_array($segItemCheck['Fares'])) {
+                        $segHasNumbers = (
+                            (float)($segItemCheck['Fares']['TotalBaseFare'] ?? 0) > 0 ||
+                            (float)($segItemCheck['Fares']['GrossFare'] ?? 0) > 0 ||
+                            (float)($segItemCheck['Fares']['NetFare'] ?? 0) > 0 ||
+                            !empty($segItemCheck['Fares']['PTCFare'])
+                        );
+                        if ($segHasNumbers) {
+                            $segFaresList[] = $segItemCheck['Fares'];
+                        }
+                    }
+                }
+                $tFares = !empty($tJourneyFares) ? $tJourneyFares : ($segFaresList[0] ?? array());
 
                 $tGross = 0.0;
                 if (!empty($tJourney['GrossFare']) && (float)$tJourney['GrossFare'] > 0) {
@@ -4367,15 +5027,74 @@ class BenzyFlightApi {
                     $tGross = (float)$tJourney['TrendFare'];
                 }
 
+                // Resolve whether segment fares in multi-segment Trip represent additive legs or a single repeated summary
+                $useSegmentSum = false;
+                if (empty($tJourneyFares) && count($segFaresList) > 1) {
+                    $computeSfAmount = static function($sf) use ($ptcMultipliers) {
+                        $bt = (float)($sf['TotalBaseFare'] ?? 0) + (float)($sf['TotalTax'] ?? 0);
+                        if ($bt > 0) {
+                            return $bt;
+                        }
+                        $g = (float)($sf['GrossFare'] ?? 0);
+                        if ($g > 0) {
+                            return $g;
+                        }
+                        if (!empty($sf['PTCFare']) && is_array($sf['PTCFare'])) {
+                            $ptcBtSum = 0.0;
+                            foreach ($sf['PTCFare'] as $pi) {
+                                $pCode = strtoupper(trim((string)($pi['PTC'] ?? 'ADT')));
+                                $m = $ptcMultipliers[$pCode] ?? 0;
+                                if ($m > 0) {
+                                    $ptcBtSum += ((float)($pi['Fare'] ?? 0) + (float)($pi['Tax'] ?? 0)) * $m;
+                                }
+                            }
+                            if ($ptcBtSum > 0) {
+                                return $ptcBtSum;
+                            }
+                        }
+                        return 0.0;
+                    };
+                    $firstSegG = $computeSfAmount($segFaresList[0]);
+                    $sumSegG = 0.0;
+                    foreach ($segFaresList as $sf) {
+                        $sumSegG += $computeSfAmount($sf);
+                    }
+                    $refTarget = $tGross > 0 ? $tGross : $rootGrossCheck;
+                    if ($firstSegG > 0 && $refTarget > 0) {
+                        $useSegmentSum = (abs($sumSegG - $refTarget) + 5 < abs($firstSegG - $refTarget));
+                    } elseif ($firstSegG <= 0 && $sumSegG > 0) {
+                        $useSegmentSum = true;
+                    }
+                    if ($useSegmentSum && $tGross <= 0) {
+                        $tGross = $sumSegG;
+                    }
+                }
+
+                $tFaresToRead = $useSegmentSum ? $segFaresList : (!empty($tFares) ? array($tFares) : array());
+
                 $tNet = 0.0;
                 if (!empty($tJourney['NetFare']) && (float)$tJourney['NetFare'] > 0) {
                     $tNet = (float)$tJourney['NetFare'];
-                } elseif (!empty($tFares['NetFare']) && (float)$tFares['NetFare'] > 0) {
+                } elseif (!$useSegmentSum && !empty($tFares['NetFare']) && (float)$tFares['NetFare'] > 0) {
                     $tNet = (float)$tFares['NetFare'];
+                } elseif ($useSegmentSum) {
+                    foreach ($tFaresToRead as $sf) {
+                        $tNet += (float)($sf['NetFare'] ?? 0);
+                    }
                 }
 
-                $tMarkup = isset($tFares['TotalAgentMarkUp']) ? (float)$tFares['TotalAgentMarkUp'] : (isset($tJourney['TotalAgentMarkUp']) ? (float)$tJourney['TotalAgentMarkUp'] : 0.0);
-                $tComm   = isset($tFares['TotalCommission']) ? (float)$tFares['TotalCommission'] : (isset($tJourney['TotalCommission']) ? (float)$tJourney['TotalCommission'] : 0.0);
+                $tMarkup = 0.0;
+                $tComm   = 0.0;
+                if ($useSegmentSum) {
+                    foreach ($tFaresToRead as $sf) {
+                        $tMarkup += (float)($sf['TotalAgentMarkUp'] ?? 0);
+                        $tComm   += (float)($sf['TotalCommission'] ?? 0);
+                    }
+                } else {
+                    $tMarkup = isset($tFares['TotalAgentMarkUp']) ? (float)$tFares['TotalAgentMarkUp'] : (isset($tJourney['TotalAgentMarkUp']) ? (float)$tJourney['TotalAgentMarkUp'] : 0.0);
+                    $tComm   = isset($tFares['TotalCommission']) ? (float)$tFares['TotalCommission'] : (isset($tJourney['TotalCommission']) ? (float)$tJourney['TotalCommission'] : 0.0);
+                }
+
                 if ($tGross <= 0 && $tNet > 0) {
                     $tGross = $tNet + $tMarkup + $tComm;
                 } elseif ($tNet <= 0 && $tGross > 0) {
@@ -4384,145 +5103,191 @@ class BenzyFlightApi {
                 }
 
                 $tBase = 0.0;
-                if (isset($tFares['TotalBaseFare']) && (float)$tFares['TotalBaseFare'] > 0) {
-                    $tBase = (float)$tFares['TotalBaseFare'];
-                } elseif (isset($tJourney['TotalBaseFare']) && (float)$tJourney['TotalBaseFare'] > 0) {
+                $tHasRealBase = false;
+                if (isset($tJourney['TotalBaseFare']) && (float)$tJourney['TotalBaseFare'] > 0) {
                     $tBase = (float)$tJourney['TotalBaseFare'];
-                } elseif (!empty($tFares['PTCFare']) && is_array($tFares['PTCFare'])) {
-                    $ptcBaseSum = 0.0;
-                    foreach ($tFares['PTCFare'] as $ptcItem) {
-                        $ptcCode = strtoupper(trim((string)($ptcItem['PTC'] ?? 'ADT')));
-                        $mult = $ptcMultipliers[$ptcCode] ?? 0;
-                        if ($mult > 0 && isset($ptcItem['Fare'])) {
-                            $ptcBaseSum += ((float)$ptcItem['Fare']) * $mult;
-                        }
-                    }
-                    $tBase = $ptcBaseSum;
-                }
-
-                $tTax = 0.0;
-                if (isset($tFares['TotalTax']) && (float)$tFares['TotalTax'] >= 0 && (isset($tFares['TotalBaseFare']) || isset($tFares['TotalTax']))) {
-                    $tTax = (float)$tFares['TotalTax'];
-                } elseif (isset($tJourney['TotalTax']) && (float)$tJourney['TotalTax'] >= 0) {
-                    $tTax = (float)$tJourney['TotalTax'];
-                } elseif (!empty($tFares['PTCFare']) && is_array($tFares['PTCFare'])) {
-                    $ptcTaxSum = 0.0;
-                    foreach ($tFares['PTCFare'] as $ptcItem) {
-                        $ptcCode = strtoupper(trim((string)($ptcItem['PTC'] ?? 'ADT')));
-                        $mult = $ptcMultipliers[$ptcCode] ?? 0;
-                        if ($mult > 0 && isset($ptcItem['Tax'])) {
-                            $ptcTaxSum += ((float)$ptcItem['Tax']) * $mult;
-                        }
-                    }
-                    $tTax = $ptcTaxSum;
-                }
-
-                if ($tBase <= 0 && $tGross > 0) {
-                    $tBase = round($tGross * 0.788);
-                }
-                if ($tTax <= 0 && $tGross > $tBase) {
-                    $tTax = max(0, $tGross - $tBase);
-                }
-                if ($tGross <= 0 && ($tBase + $tTax) > 0) {
-                    $tGross = $tBase + $tTax;
-                }
-
-                // Extract itemized taxes for onward trip (Trips[0]) and append summary tax row for subsequent trips
-                if ($tIdx === 0 && !empty($tFares['PTCFare']) && is_array($tFares['PTCFare'])) {
-                    $fuel = 0.0; $udf = 0.0; $psf = 0.0; $k3 = 0.0; $st = 0.0;
-                    $otherTaxesMap = array();
-                    $otherTaxesSum = 0.0;
-                    foreach ($tFares['PTCFare'] as $ptc) {
-                        $ptcCode = strtoupper(trim((string)($ptc['PTC'] ?? 'ADT')));
-                        $mult = $ptcMultipliers[$ptcCode] ?? 0;
-                        if ($mult <= 0) {
-                            continue;
-                        }
-                        $fuel += ((float)($ptc['YQ'] ?? ($ptc['YR'] ?? 0))) * $mult;
-                        $udf  += ((float)($ptc['UD'] ?? 0)) * $mult;
-                        $psf  += ((float)($ptc['PSF'] ?? 0)) * $mult;
-                        $k3   += ((float)($ptc['K3'] ?? 0)) * $mult;
-                        $st   += ((float)($ptc['ST'] ?? 0)) * $mult;
-
-                        if (!empty($ptc['OTT']) && !empty($ptc['OT'])) {
-                            $keys = explode(',', (string)$ptc['OTT']);
-                            $vals = explode(',', (string)$ptc['OT']);
-                            foreach ($keys as $kIdx => $kName) {
-                                $amt = (isset($vals[$kIdx]) ? (float)$vals[$kIdx] : 0.0) * $mult;
-                                if ($amt > 0) {
-                                    $taxTitle = trim($kName);
-                                    if (stripos($taxTitle, 'GST') !== false) {
-                                        $taxTitle = 'GST (' . $taxTitle . ')';
-                                    } elseif ($taxTitle === 'ASF') {
-                                        $taxTitle = 'Aviation Security Fee';
-                                    } elseif ($taxTitle === 'TTF') {
-                                        $taxTitle = 'Terminal Fee';
-                                    } elseif ($taxTitle === 'PHF') {
-                                        $taxTitle = 'Passenger Handling Fee';
-                                    } elseif ($taxTitle === 'CUTE') {
-                                        $taxTitle = 'User Fee (CUTE)';
-                                    }
-                                    $otherTaxesMap[$taxTitle] = ($otherTaxesMap[$taxTitle] ?? 0.0) + $amt;
-                                    $otherTaxesSum += $amt;
+                    $tHasRealBase = true;
+                } else {
+                    $sumBaseF = 0.0;
+                    foreach ($tFaresToRead as $sf) {
+                        if (isset($sf['TotalBaseFare']) && (float)$sf['TotalBaseFare'] > 0) {
+                            $sumBaseF += (float)$sf['TotalBaseFare'];
+                        } elseif (!empty($sf['PTCFare']) && is_array($sf['PTCFare'])) {
+                            foreach ($sf['PTCFare'] as $ptcItem) {
+                                $ptcCode = strtoupper(trim((string)($ptcItem['PTC'] ?? 'ADT')));
+                                $mult = $ptcMultipliers[$ptcCode] ?? 0;
+                                if ($mult > 0 && isset($ptcItem['Fare'])) {
+                                    $sumBaseF += ((float)$ptcItem['Fare']) * $mult;
                                 }
                             }
                         }
                     }
-
-                    if ($fuel > 0) $itemizedTaxes[] = array('name' => 'Fuel Surcharge', 'amount' => $fuel);
-                    foreach ($otherTaxesMap as $taxTitle => $taxAmt) {
-                        $itemizedTaxes[] = array('name' => $taxTitle, 'amount' => $taxAmt);
+                    if ($sumBaseF > 0) {
+                        $tBase = $sumBaseF;
+                        $tHasRealBase = true;
                     }
-                    if ($udf > 0)  $itemizedTaxes[] = array('name' => 'User Dev. Fee', 'amount' => $udf);
-                    if ($psf > 0)  $itemizedTaxes[] = array('name' => 'Passenger Service Fee', 'amount' => $psf);
-                    if ($k3 > 0)   $itemizedTaxes[] = array('name' => 'K3 Tax (GST)', 'amount' => $k3);
-                    if ($st > 0)   $itemizedTaxes[] = array('name' => 'Service Tax', 'amount' => $st);
-
-                    $accounted = $fuel + $udf + $psf + $k3 + $st + $otherTaxesSum;
-                    if ($tTax > $accounted) {
-                        $itemizedTaxes[] = array('name' => 'Airline Misc / Surcharges', 'amount' => max(0, $tTax - $accounted));
-                    }
-                } elseif ($tIdx > 0 && $tTax > 0 && !empty($itemizedTaxes)) {
-                    $labelPrefix = ($tIdx === 1) ? 'Return Taxes' : ('Trip ' . ($tIdx + 1) . ' Taxes');
-                    $itemizedTaxes[] = array('name' => $labelPrefix . ' (' . $tAirlineCode . ')', 'amount' => $tTax);
                 }
 
-                $tFlightNo = !empty($tFlight['FlightNo']) ? $tFlight['FlightNo'] : '1451';
-                $tFlightNumber = (strpos($tFlightNo, $tAirlineCode) === 0) ? $tFlightNo : ($tAirlineCode . '-' . $tFlightNo);
+                $tTax = 0.0;
+                $tHasRealTax = false;
+                if (isset($tJourney['TotalTax']) && (float)$tJourney['TotalTax'] >= 0 && isset($tJourney['TotalBaseFare'])) {
+                    $tTax = (float)$tJourney['TotalTax'];
+                    $tHasRealTax = true;
+                } else {
+                    $sumTaxF = 0.0;
+                    $foundTaxField = false;
+                    foreach ($tFaresToRead as $sf) {
+                        if (isset($sf['TotalTax']) && (float)$sf['TotalTax'] >= 0 && (isset($sf['TotalBaseFare']) || (float)$sf['TotalTax'] > 0)) {
+                            $sumTaxF += (float)$sf['TotalTax'];
+                            $foundTaxField = true;
+                        } elseif (!empty($sf['PTCFare']) && is_array($sf['PTCFare'])) {
+                            foreach ($sf['PTCFare'] as $ptcItem) {
+                                $ptcCode = strtoupper(trim((string)($ptcItem['PTC'] ?? 'ADT')));
+                                $mult = $ptcMultipliers[$ptcCode] ?? 0;
+                                if ($mult > 0 && isset($ptcItem['Tax'])) {
+                                    $sumTaxF += ((float)$ptcItem['Tax']) * $mult;
+                                    $foundTaxField = true;
+                                }
+                            }
+                        }
+                    }
+                    if ($foundTaxField) {
+                        $tTax = $sumTaxF;
+                        $tHasRealTax = true;
+                    }
+                }
+
+                if ($tHasRealBase && !$tHasRealTax && $tGross > $tBase) {
+                    $tTax = max(0, $tGross - $tBase);
+                    $tHasRealTax = true;
+                }
+                if ($tGross <= 0 && ($tBase + $tTax) > 0) {
+                    $tGross = $tBase + $tTax;
+                }
+                if ($tHasRealBase) $hasAnyRealBase = true;
+                if ($tHasRealTax)  $hasAnyRealTax  = true;
+
+                // Aggregate PTCFare itemized taxes across Trips unless Trip 0 already accounts for the full RS root gross
+                $trip0AlreadyFullRs = ($tIdx > 0 && $rootGrossCheck > 0 && !empty($tripSummaries[0]['gross']) && abs((float)$tripSummaries[0]['gross'] - $rootGrossCheck) <= 5);
+                if (!$trip0AlreadyFullRs) {
+                    foreach ($tFaresToRead as $sf) {
+                        if (empty($sf['PTCFare']) || !is_array($sf['PTCFare'])) continue;
+                        $taxAgg['has_ptc'] = true;
+                        foreach ($sf['PTCFare'] as $ptc) {
+                            $ptcCode = strtoupper(trim((string)($ptc['PTC'] ?? 'ADT')));
+                            $mult = $ptcMultipliers[$ptcCode] ?? 0;
+                            if ($mult <= 0) continue;
+                            $taxAgg['fuel'] += ((float)($ptc['YQ'] ?? ($ptc['YR'] ?? 0))) * $mult;
+                            $taxAgg['udf']  += ((float)($ptc['UD'] ?? 0)) * $mult;
+                            $taxAgg['psf']  += ((float)($ptc['PSF'] ?? 0)) * $mult;
+                            $taxAgg['k3']   += ((float)($ptc['K3'] ?? 0)) * $mult;
+                            $taxAgg['st']   += ((float)($ptc['ST'] ?? 0)) * $mult;
+                            if (!empty($ptc['OTT']) && !empty($ptc['OT'])) {
+                                $keys = explode(',', (string)$ptc['OTT']);
+                                $vals = explode(',', (string)$ptc['OT']);
+                                foreach ($keys as $kIdx => $kName) {
+                                    $amt = (isset($vals[$kIdx]) ? (float)$vals[$kIdx] : 0.0) * $mult;
+                                    if ($amt > 0) {
+                                        $taxTitle = trim($kName);
+                                        if (stripos($taxTitle, 'GST') !== false) {
+                                            $taxTitle = 'GST (' . $taxTitle . ')';
+                                        } elseif ($taxTitle === 'ASF') {
+                                            $taxTitle = 'Aviation Security Fee';
+                                        } elseif ($taxTitle === 'TTF') {
+                                            $taxTitle = 'Terminal Fee';
+                                        } elseif ($taxTitle === 'PHF') {
+                                            $taxTitle = 'Passenger Handling Fee';
+                                        } elseif ($taxTitle === 'CUTE') {
+                                            $taxTitle = 'User Fee (CUTE)';
+                                        }
+                                        $taxAgg['other_map'][$taxTitle] = ($taxAgg['other_map'][$taxTitle] ?? 0.0) + $amt;
+                                        $taxAgg['other_sum'] += $amt;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                $tBagInfo = $this->extractJourneyBaggage($tJourney, $ssrList, $tIdx + 1, '', '7 Kg');
+                $tExtractedSegs = $this->extractJourneySegments(
+                    $tJourney,
+                    $tFlight['DepartureCode'] ?? '',
+                    $tLastFlight['ArrivalCode'] ?? '',
+                    $tBagInfo['checkin_label'],
+                    $tBagInfo['cabin_label']
+                );
+                $tSegsNorm = $tExtractedSegs['segments'];
+                $tLayovers = $tExtractedSegs['layovers'];
+
+                $tFirstNorm = $tSegsNorm[0] ?? array();
+                $tLastNorm  = !empty($tSegsNorm) ? end($tSegsNorm) : $tFirstNorm;
+
+                $tAirlineMeta = $this->getAirlineMeta($tAirlineCode, $tFirstNorm['airline_name'] ?? '');
+                $tFlightNumber = !empty($tFirstNorm['flight_number']) ? $tFirstNorm['flight_number'] : ($tAirlineCode . '-' . (!empty($tFlight['FlightNo']) ? trim((string)$tFlight['FlightNo']) : '101'));
                 $tHoldInfo = !empty($tJourney['HoldInfo']) ? (string)$tJourney['HoldInfo'] : '';
                 $tHold = isset($tJourney['Hold'])
                     ? ($tJourney['Hold'] === true || $tJourney['Hold'] === 'true' || $tJourney['Hold'] === 1 || $tJourney['Hold'] === '1')
                     : (!empty($tHoldInfo) && $tHoldInfo !== '0');
+                $tStops = isset($tJourney['Stops']) ? (int)$tJourney['Stops'] : max(0, count($tSegsNorm) - 1);
+                $tVia   = !empty($tLayovers[0]['airport_code']) ? $tLayovers[0]['airport_code'] : (!empty($tJourney['Connections'][0]['Airport']) ? strtoupper(trim((string)$tJourney['Connections'][0]['Airport'])) : '');
+                $tDuration = !empty($tJourney['Duration']) ? trim((string)$tJourney['Duration']) : (!empty($tFlight['Duration']) ? trim((string)$tFlight['Duration']) : '');
 
                 $tripSummaries[] = array(
-                    'airline_code'  => $tAirlineCode,
-                    'flight_number' => $tFlightNumber,
-                    'from_code'     => !empty($tFlight['DepartureCode']) ? $tFlight['DepartureCode'] : '',
-                    'to_code'       => !empty($tFlight['ArrivalCode']) ? $tFlight['ArrivalCode'] : '',
-                    'gross'         => $tGross,
-                    'net'           => $tNet,
-                    'base_fare'     => $tBase,
-                    'taxes'         => $tTax,
-                    'markup'        => $tMarkup,
-                    'refundable'    => isset($tFlight['Refundable']) && $tFlight['Refundable'] === 'Y',
-                    'hold'          => $tHold,
-                    'hold_info'     => $tHold ? $tHoldInfo : ''
+                    'airline_code'    => $tAirlineCode,
+                    'airline_name'    => $tAirlineMeta['name'],
+                    'airline_logo'    => $tAirlineMeta['logo'],
+                    'flight_number'   => $tFlightNumber,
+                    'from_code'       => !empty($tFirstNorm['from_code']) ? $tFirstNorm['from_code'] : (!empty($tFlight['DepartureCode']) ? $tFlight['DepartureCode'] : ''),
+                    'from_airport'    => !empty($tFirstNorm['from_airport']) ? $tFirstNorm['from_airport'] : '',
+                    'from_terminal'   => !empty($tFirstNorm['from_terminal']) ? $tFirstNorm['from_terminal'] : '',
+                    'to_code'         => !empty($tLastNorm['to_code']) ? $tLastNorm['to_code'] : (!empty($tLastFlight['ArrivalCode']) ? $tLastFlight['ArrivalCode'] : ''),
+                    'to_airport'      => !empty($tLastNorm['to_airport']) ? $tLastNorm['to_airport'] : '',
+                    'to_terminal'     => !empty($tLastNorm['to_terminal']) ? $tLastNorm['to_terminal'] : '',
+                    'departure_time'  => !empty($tFirstNorm['departure_time']) ? $tFirstNorm['departure_time'] : '',
+                    'arrival_time'    => !empty($tLastNorm['arrival_time']) ? $tLastNorm['arrival_time'] : '',
+                    'departure_date'  => !empty($tFirstNorm['departure_date']) ? $tFirstNorm['departure_date'] : '',
+                    'arrival_date'    => !empty($tLastNorm['arrival_date']) ? $tLastNorm['arrival_date'] : '',
+                    'duration'        => $tDuration,
+                    'stops'           => $tStops,
+                    'via'             => $tVia,
+                    'cabin_class'     => !empty($tFirstNorm['cabin_class']) ? $tFirstNorm['cabin_class'] : 'Economy',
+                    'aircraft'        => !empty($tFirstNorm['aircraft']) ? $tFirstNorm['aircraft'] : '',
+                    'checkin_baggage' => $tBagInfo['checkin_label'],
+                    'cabin_baggage'   => $tBagInfo['cabin_label'],
+                    'baggage'         => $tBagInfo['checkin'],
+                    'segments'        => $tSegsNorm,
+                    'layovers'        => $tLayovers,
+                    'connections'     => !empty($tJourney['Connections']) ? $tJourney['Connections'] : array(),
+                    'gross'           => $tGross,
+                    'net'             => $tNet,
+                    'base_fare'       => $tBase,
+                    'has_real_base'   => $tHasRealBase,
+                    'taxes'           => $tTax,
+                    'has_real_tax'    => $tHasRealTax,
+                    'markup'          => $tMarkup,
+                    'refundable'      => isset($tFlight['Refundable']) && $tFlight['Refundable'] === 'Y',
+                    'hold'            => $tHold,
+                    'hold_info'       => $tHold ? $tHoldInfo : ''
                 );
 
                 $sumTripGross  += $tGross;
                 $sumTripNet    += $tNet;
-                $sumTripBase   += $tBase;
-                $sumTripTax    += $tTax;
+                $sumTripBase   += $tHasRealBase ? $tBase : 0.0;
+                $sumTripTax    += $tHasRealTax ? $tTax : 0.0;
                 $sumTripMarkup += $tMarkup;
                 $sumTripComm   += $tComm;
             }
 
-            $journey = $data['Trips'][0]['Journey'][0];
-            $seg     = $journey['Segments'][0];
-            $flight  = $seg['Flight'];
-            $fares   = isset($seg['Fares']) ? $seg['Fares'] : (isset($journey['Fares']) ? $journey['Fares'] : array());
+            $journey    = $data['Trips'][0]['Journey'][0];
+            $seg        = $journey['Segments'][0];
+            $lastSeg0   = end($journey['Segments']);
+            $flight     = $seg['Flight'];
+            $lastFlight0 = (!empty($lastSeg0['Flight']) && is_array($lastSeg0['Flight'])) ? $lastSeg0['Flight'] : $flight;
+            $fares      = isset($journey['Fares']) ? $journey['Fares'] : (isset($seg['Fares']) ? $seg['Fares'] : array());
 
-            $airlineCode = !empty($flight['VAC']) ? $flight['VAC'] : (!empty($flight['MAC']) ? $flight['MAC'] : '6E');
+            $onwardSum = $tripSummaries[0] ?? array();
+            $airlineCode = !empty($onwardSum['airline_code']) ? $onwardSum['airline_code'] : (!empty($flight['VAC']) ? $flight['VAC'] : (!empty($flight['MAC']) ? $flight['MAC'] : '6E'));
             $airlineDetails = $this->getAirlineMeta($airlineCode);
 
             // Live GDS Gross & Net Amounts across all trips
@@ -4559,41 +5324,67 @@ class BenzyFlightApi {
             } elseif ($netFare <= 0 && $grossFare > 0) {
                 $deduct = ($agentMarkup + $comm);
                 $netFare = $deduct > 0 ? max(0, $grossFare - $deduct) : round($grossFare * 0.85);
-            } elseif ($grossFare <= 0) {
-                $grossFare = 5421.0;
-                $netFare = 5150.0;
             }
 
-            // Reconcile Base Fare and Tax across all trips (guard if RS repeated full itinerary base across both Trips)
-            $totalBaseFare = $sumTripBase > 0 ? $sumTripBase : round($grossFare * 0.788);
+            // Reconcile Base Fare and Tax strictly from API values (never overwrite real TotalBaseFare with 0.788)
+            $totalBaseFare = $hasAnyRealBase ? $sumTripBase : 0.0;
             if ($grossFare > 0 && $totalBaseFare >= $grossFare) {
-                $trip0Base = !empty($tripSummaries[0]['base_fare']) ? (float)$tripSummaries[0]['base_fare'] : 0.0;
-                $totalBaseFare = ($trip0Base > 0 && $trip0Base < $grossFare) ? $trip0Base : round($grossFare * 0.788);
+                $trip0Base = !empty($tripSummaries[0]['has_real_base']) ? (float)$tripSummaries[0]['base_fare'] : 0.0;
+                if ($trip0Base > 0 && $trip0Base < $grossFare) {
+                    $totalBaseFare = $trip0Base;
+                }
             }
-            $totalTax = $sumTripTax > 0 ? $sumTripTax : max(0, $grossFare - $totalBaseFare);
+            $totalTax = $hasAnyRealTax ? $sumTripTax : 0.0;
+            if ($hasAnyRealBase && $totalBaseFare > 0 && $totalTax <= 0 && $grossFare > $totalBaseFare) {
+                $totalTax = max(0, $grossFare - $totalBaseFare);
+            }
+            if ($totalBaseFare <= 0 && $grossFare > 0) {
+                $totalBaseFare = round($grossFare * 0.788);
+                $totalTax = max(0, $grossFare - $totalBaseFare);
+            }
             if ($grossFare > 0 && ($totalBaseFare + $totalTax) > ($grossFare * 1.05)) {
                 $totalTax = max(0, $grossFare - $totalBaseFare);
             }
-            $totalMarkup   = $agentMarkup;
+            $totalMarkup = $agentMarkup;
 
-            // If root GrossAmount combines RT/RS legs while API only returned Trips[0], include return portion in base/tax
+            // If RS root GrossAmount combines onward+return while only Trips[0] carried Fares
             $trip0Gross = !empty($tripSummaries[0]['gross']) ? (float)$tripSummaries[0]['gross'] : 0.0;
             $respFareType = strtoupper((string)($data['FareType'] ?? ''));
-            if (count($tripSummaries) === 1 && in_array($respFareType, array('RT', 'RS'), true) && $trip0Gross > 0 && $grossFare > ($trip0Gross * 1.3)) {
+            if (count($tripSummaries) >= 2 && empty($tripSummaries[1]['has_real_base']) && $trip0Gross > 0 && $grossFare > ($trip0Gross * 1.3)) {
+                $retGrossOnly  = $grossFare - $trip0Gross;
+                $retBaseOnly   = round($retGrossOnly * 0.788);
+                $retTaxOnly    = max(0, $retGrossOnly - $retBaseOnly);
+                $totalBaseFare = ($tripSummaries[0]['base_fare'] ?? 0) + $retBaseOnly;
+                $totalTax      = ($tripSummaries[0]['taxes'] ?? 0) + $retTaxOnly;
+            } elseif (count($tripSummaries) === 1 && in_array($respFareType, array('RT', 'RS'), true) && $trip0Gross > 0 && $grossFare > ($trip0Gross * 1.3)) {
                 $retGrossOnly  = $grossFare - $trip0Gross;
                 $retBaseOnly   = round($retGrossOnly * 0.788);
                 $retTaxOnly    = max(0, $retGrossOnly - $retBaseOnly);
                 $totalBaseFare = $tripSummaries[0]['base_fare'] + $retBaseOnly;
                 $totalTax      = $tripSummaries[0]['taxes'] + $retTaxOnly;
-                if (!empty($itemizedTaxes) && $retTaxOnly > 0) {
-                    $itemizedTaxes[] = array('name' => 'Return Taxes', 'amount' => $retTaxOnly);
+            }
+
+            // Build finalized itemized tax rows from aggregated PTCFare + residual Airline Misc
+            $itemizedTaxes = array();
+            if (!empty($taxAgg['has_ptc'])) {
+                if ($taxAgg['fuel'] > 0) $itemizedTaxes[] = array('name' => 'Fuel Surcharge', 'amount' => $taxAgg['fuel']);
+                foreach ($taxAgg['other_map'] as $taxTitle => $taxAmt) {
+                    $itemizedTaxes[] = array('name' => $taxTitle, 'amount' => $taxAmt);
+                }
+                if ($taxAgg['udf'] > 0) $itemizedTaxes[] = array('name' => 'User Dev. Fee', 'amount' => $taxAgg['udf']);
+                if ($taxAgg['psf'] > 0) $itemizedTaxes[] = array('name' => 'Passenger Service Fee', 'amount' => $taxAgg['psf']);
+                if ($taxAgg['k3'] > 0)  $itemizedTaxes[] = array('name' => 'K3 Tax (GST)', 'amount' => $taxAgg['k3']);
+                if ($taxAgg['st'] > 0)  $itemizedTaxes[] = array('name' => 'Service Tax', 'amount' => $taxAgg['st']);
+                $accounted = $taxAgg['fuel'] + $taxAgg['udf'] + $taxAgg['psf'] + $taxAgg['k3'] + $taxAgg['st'] + $taxAgg['other_sum'];
+                if ($totalTax > $accounted) {
+                    $itemizedTaxes[] = array('name' => 'Airline Misc / Surcharges', 'amount' => round(max(0, $totalTax - $accounted), 2));
                 }
             }
 
-            $flightNo = !empty($flight['FlightNo']) ? $flight['FlightNo'] : '1451';
-            $flightNumber = (strpos($flightNo, $airlineCode) === 0) ? $flightNo : ($airlineCode . '-' . $flightNo);
+            $flightNo = !empty($flight['FlightNo']) ? trim((string)$flight['FlightNo']) : '1451';
+            $flightNumber = !empty($onwardSum['flight_number']) ? $onwardSum['flight_number'] : ((strpos($flightNo, $airlineCode) === 0) ? $flightNo : ($airlineCode . '-' . $flightNo));
 
-            // Extract Hold capability strictly from Benzy GetSPricer response (PDF Spec Page 22, 27, 42)
+            // Extract Hold capability strictly from Benzy GetSPricer response
             $isHoldFromApi = false;
             $holdInfoFromApi = '';
             if (!empty($data['HoldInfo'])) {
@@ -4609,9 +5400,12 @@ class BenzyFlightApi {
                 $isHoldFromApi = true;
             }
 
+            $onwardDepRaw = $flight['DepartureTime'] ?? '';
+            $onwardArrRaw = $lastFlight0['ArrivalTime'] ?? ($flight['ArrivalTime'] ?? '');
+
             return array(
                 'is_simulated'     => !empty($data['is_simulated']),
-                'has_combined_quote' => empty($data['is_simulated']) && in_array(strtoupper((string)($data['FareType'] ?? '')), array('RT', 'RS'), true) && (count($tripSummaries) >= 2 || strtoupper((string)($data['FareType'] ?? '')) === 'RS'),
+                'has_combined_quote' => empty($data['is_simulated']) && in_array($respFareType, array('RT', 'RS'), true) && (count($tripSummaries) >= 2 || $respFareType === 'RS'),
                 'TUI'              => $actualTui,
                 'tui'              => $actualTui,
                 'code'             => $code,
@@ -4621,19 +5415,21 @@ class BenzyFlightApi {
                 'airline_name'     => !empty($airlineDetails['name']) ? $airlineDetails['name'] : 'IndiGo',
                 'airline_logo'     => $airlineDetails['logo'],
                 'flight_number'    => $flightNumber,
-                'from_code'        => !empty($flight['DepartureCode']) ? $flight['DepartureCode'] : 'DEL',
-                'from_airport'     => !empty($flight['DepAirportName']) ? $flight['DepAirportName'] : 'Delhi Airport',
-                'from_terminal'    => !empty($flight['DepartureTerminal']) ? $flight['DepartureTerminal'] : 'Terminal 2',
-                'to_code'          => !empty($flight['ArrivalCode']) ? $flight['ArrivalCode'] : 'BOM',
-                'to_airport'       => !empty($flight['ArrAirportName']) ? $flight['ArrAirportName'] : 'Mumbai Airport',
-                'to_terminal'      => !empty($flight['ArrivalTerminal']) ? $flight['ArrivalTerminal'] : 'Terminal 1',
-                'departure_time'   => !empty($flight['DepartureTime']) ? date('H:i', strtotime($flight['DepartureTime'])) : '09:25',
-                'arrival_time'     => !empty($flight['ArrivalTime']) ? date('H:i', strtotime($flight['ArrivalTime'])) : '11:15',
-                'departure_date'   => !empty($flight['DepartureTime']) ? date('Y-m-d', strtotime($flight['DepartureTime'])) : date('Y-m-d', strtotime('+7 days')),
-                'duration'         => !empty($flight['Duration']) ? trim($flight['Duration']) : '03h 20m',
-                'stops'            => isset($journey['Stops']) ? (int)$journey['Stops'] : 0,
-                'cabin_class'      => !empty($flight['Cabin']) ? ($flight['Cabin'] == 'B' ? 'Business' : 'Economy') : 'Economy',
-                'aircraft'         => !empty($flight['AirCraft']) ? $flight['AirCraft'] : (!empty($flight['Aircraft']) ? $flight['Aircraft'] : 'BOEING'),
+                'from_code'        => !empty($onwardSum['from_code']) ? $onwardSum['from_code'] : (!empty($flight['DepartureCode']) ? $flight['DepartureCode'] : 'DEL'),
+                'from_airport'     => !empty($onwardSum['from_airport']) ? $onwardSum['from_airport'] : (!empty($flight['DepAirportName']) ? $flight['DepAirportName'] : ''),
+                'from_terminal'    => !empty($onwardSum['from_terminal']) ? $onwardSum['from_terminal'] : $this->normalizeTerminalDisplay($flight['DepartureTerminal'] ?? ''),
+                'to_code'          => !empty($onwardSum['to_code']) ? $onwardSum['to_code'] : (!empty($lastFlight0['ArrivalCode']) ? $lastFlight0['ArrivalCode'] : 'BOM'),
+                'to_airport'       => !empty($onwardSum['to_airport']) ? $onwardSum['to_airport'] : (!empty($lastFlight0['ArrAirportName']) ? $lastFlight0['ArrAirportName'] : ''),
+                'to_terminal'      => !empty($onwardSum['to_terminal']) ? $onwardSum['to_terminal'] : $this->normalizeTerminalDisplay($lastFlight0['ArrivalTerminal'] ?? ''),
+                'departure_time'   => !empty($onwardSum['departure_time']) ? $onwardSum['departure_time'] : ($onwardDepRaw ? date('H:i', strtotime($onwardDepRaw)) : ''),
+                'arrival_time'     => !empty($onwardSum['arrival_time']) ? $onwardSum['arrival_time'] : ($onwardArrRaw ? date('H:i', strtotime($onwardArrRaw)) : ''),
+                'departure_date'   => !empty($onwardSum['departure_date']) ? $onwardSum['departure_date'] : ($onwardDepRaw ? date('Y-m-d', strtotime($onwardDepRaw)) : ''),
+                'arrival_date'     => !empty($onwardSum['arrival_date']) ? $onwardSum['arrival_date'] : ($onwardArrRaw ? date('Y-m-d', strtotime($onwardArrRaw)) : ''),
+                'duration'         => !empty($onwardSum['duration']) ? $onwardSum['duration'] : (!empty($journey['Duration']) ? trim((string)$journey['Duration']) : (!empty($flight['Duration']) ? trim((string)$flight['Duration']) : '')),
+                'stops'            => isset($onwardSum['stops']) ? (int)$onwardSum['stops'] : (isset($journey['Stops']) ? (int)$journey['Stops'] : max(0, count($journey['Segments']) - 1)),
+                'via'              => $onwardSum['via'] ?? '',
+                'cabin_class'      => !empty($onwardSum['cabin_class']) ? $onwardSum['cabin_class'] : (!empty($flight['Cabin']) ? ($flight['Cabin'] == 'B' ? 'Business' : 'Economy') : 'Economy'),
+                'aircraft'         => !empty($onwardSum['aircraft']) ? $onwardSum['aircraft'] : $this->formatEquipmentName($flight['EquipmentType'] ?? '', $flight['AirCraft'] ?? ($flight['Aircraft'] ?? '')),
                 'price'            => $grossFare,
                 'base_fare'        => $totalBaseFare,
                 'total_base_fare'  => $totalBaseFare,
@@ -4647,14 +5443,19 @@ class BenzyFlightApi {
                 'onward_gross'     => $tripSummaries[0]['gross'] ?? $grossFare,
                 'onward_base_fare' => $tripSummaries[0]['base_fare'] ?? $totalBaseFare,
                 'onward_taxes'     => $tripSummaries[0]['taxes'] ?? $totalTax,
+                'segments'         => $onwardSum['segments'] ?? array(),
+                'layovers'         => $onwardSum['layovers'] ?? array(),
+                'connections'      => $onwardSum['connections'] ?? array(),
                 'return_trip'      => $tripSummaries[1] ?? null,
-                'checkin_baggage'  => 'Adult - 15Kg',
-                'cabin_baggage'    => 'Adult - 7Kg',
+                'trip_summaries'   => $tripSummaries,
+                'checkin_baggage'  => !empty($onwardSum['checkin_baggage']) ? $onwardSum['checkin_baggage'] : '',
+                'cabin_baggage'    => !empty($onwardSum['cabin_baggage']) ? $onwardSum['cabin_baggage'] : 'Adult - 7 Kg',
+                'baggage'          => !empty($onwardSum['baggage']) ? $onwardSum['baggage'] : '',
                 'refundable'       => isset($flight['Refundable']) && $flight['Refundable'] === 'Y',
                 'hold'             => $isHoldFromApi,
                 'hold_info'        => $isHoldFromApi ? $holdInfoFromApi : '',
                 'rules'            => isset($data['Rules']) ? $data['Rules'] : array(),
-                'ssr'              => isset($data['SSR']) ? $data['SSR'] : array(),
+                'ssr'              => $ssrList,
                 'raw'              => $data
             );
         }
