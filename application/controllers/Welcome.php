@@ -1346,13 +1346,6 @@ class Welcome extends CI_Controller {
         $isOnwardTransit = ($stops > 0 || count($onwardSegments) > 1);
         $isReturnTransit = ($is_roundtrip && ($return_stops > 0 || count($returnSegments) > 1));
 
-        if ($isOnwardTransit) {
-            $onwardFeatures['has_baggage'] = false;
-        }
-        if ($isReturnTransit && $returnFeatures) {
-            $returnFeatures['has_baggage'] = false;
-        }
-
         foreach ($allSectors as $sec) {
             $secAirline  = $sec['airline_code'];
             $secTui      = ($sec['journey_type'] === 'return') ? $returnTui : $onwardTui;
@@ -1364,13 +1357,7 @@ class Welcome extends CI_Controller {
             $secSSRRaw = $this->benzyflightapi->getSSR($secTui, $sec['origin'], $sec['destination'], $secAirline, $sec['flight_number'], $addonSearchTui, $secIndex);
             $secParsedSSR = $this->benzyflightapi->parseSSRForDisplay($secSSRRaw, $secAirline, $isTransit);
 
-            // Option A (Akbar Travels Rule): In connecting/transit flights, airlines do not allow online prepaid baggage
-            if ($isTransit) {
-                $secParsedSSR['baggage'] = array();
-                $secFeatures['has_baggage'] = false;
-            }
-
-            $secSeatsRaw = $this->benzyflightapi->getSeatLayout($secTui, $secAirline, $sec['flight_number']);
+            $secSeatsRaw = $this->benzyflightapi->getSeatLayout($secTui, $secAirline, $sec['flight_number'], $addonSearchTui, $secIndex);
             $secParsedSeats = $this->benzyflightapi->parseSeatLayoutForDisplay($secSeatsRaw);
 
             // Parse sector duration

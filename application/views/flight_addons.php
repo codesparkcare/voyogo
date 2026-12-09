@@ -1354,13 +1354,13 @@ $razorpay_settings = $this->Admin_model->get_razorpay_settings();
                     if (!empty($addons_data)) {
                         foreach ($addons_data as $sDat) {
                             if (!empty($sDat['meals'])) $hasAnyLiveMeals = true;
-                            if (!$isTransitFlight && !empty($sDat['baggage'])) $hasAnyLiveBaggage = true;
+                            if (!empty($sDat['baggage'])) $hasAnyLiveBaggage = true;
                             if (!empty($sDat['seat_rows'])) $hasAnyLiveSeats = true;
                         }
                     }
 
                     if (!$hasAnyLiveMeals) $feat['has_meals'] = false;
-                    if (!$hasAnyLiveBaggage || $isTransitFlight) $feat['has_baggage'] = false;
+                    if (!$hasAnyLiveBaggage) $feat['has_baggage'] = false;
                     if (!$hasAnyLiveSeats) $feat['has_seats'] = false;
 
                     $defaultActiveTab = !empty($feat['has_meals']) ? 'meals' : (!empty($feat['has_baggage']) ? 'baggage' : (!empty($feat['has_seats']) ? 'seats' : 'none'));

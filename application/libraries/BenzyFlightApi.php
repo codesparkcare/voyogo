@@ -633,6 +633,15 @@ class BenzyFlightApi {
             curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
             curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
 
+            $proxy = getenv('BENZY_API_PROXY') ?: ($_ENV['BENZY_API_PROXY'] ?? '');
+            if (empty($proxy) && isset($_SERVER['HTTP_HOST']) && strpos($_SERVER['HTTP_HOST'], 'localhost') !== false) {
+                $proxy = '127.0.0.1:1080';
+            }
+            if (!empty($proxy)) {
+                curl_setopt($ch, CURLOPT_PROXY, $proxy);
+                curl_setopt($ch, CURLOPT_PROXYTYPE, CURLPROXY_SOCKS5_HOSTNAME);
+            }
+
             $handles[$key] = $ch;
             $meta[$key] = array(
                 'url'         => $url,
@@ -2742,7 +2751,7 @@ class BenzyFlightApi {
 
         $attemptLogIds = array();
         // Step 1: Call SSR with current TUI and Index = "" (as per PDF page 68 post-SmartPricer)
-        $res = $this->callApi($this->ssrUrl, $payload, $token, 'POST', '/Flights/SSR', 8);
+        $res = $this->callApi($this->ssrUrl, $payload, $token, 'POST', '/Flights/SSR', 25);
         if (!empty($res['log_id'])) {
             $attemptLogIds[] = $res['log_id'];
         }
@@ -2751,7 +2760,7 @@ class BenzyFlightApi {
         if ((empty($res['data']['Trips']) || (isset($res['data']['Code']) && (string)$res['data']['Code'] === '1025')) && !empty($searchTui) && $searchTui !== $tui) {
             $payload['Trips'][0]['TUI']   = $searchTui;
             $payload['Trips'][0]['Index'] = $index ?: ($airlineCode . '|1');
-            $res = $this->callApi($this->ssrUrl, $payload, $token, 'POST', '/Flights/SSR', 8);
+            $res = $this->callApi($this->ssrUrl, $payload, $token, 'POST', '/Flights/SSR', 25);
             if (!empty($res['log_id'])) {
                 $attemptLogIds[] = $res['log_id'];
             }
@@ -2815,7 +2824,7 @@ class BenzyFlightApi {
      * 9. Seat Layout
      * Endpoint: /Flights/SeatLayout
      */
-    public function getSeatLayout($tui, $airline = '6E', $flightNo = '2134') {
+    public function getSeatLayout($tui, $airline = '6E', $flightNo = '2134', $searchTui = null, $index = '') {
         $airlineCode = $this->extractAirlineCode($flightNo ?: $airline, $airline);
         $token = $this->generateToken();
         $payload = array(
@@ -2830,7 +2839,12 @@ class BenzyFlightApi {
             )
         );
 
-        $res = $this->callApi($this->seatLayoutUrl, $payload, $token, 'POST', '/Flights/SeatLayout');
+        $res = $this->callApi($this->seatLayoutUrl, $payload, $token, 'POST', '/Flights/SeatLayout', 25);
+        if ((empty($res['data']['Trips']) || (isset($res['data']['Code']) && (string)$res['data']['Code'] === '1025')) && !empty($searchTui) && $searchTui !== $tui) {
+            $payload['Trips'][0]['TUI']   = $searchTui;
+            $payload['Trips'][0]['Index'] = $index ?: ($airlineCode . '|1');
+            $res = $this->callApi($this->seatLayoutUrl, $payload, $token, 'POST', '/Flights/SeatLayout', 25);
+        }
         if (!empty($res['data']['Trips'][0]['Journey'][0]['Segments'][0]['Seats']) && count($res['data']['Trips'][0]['Journey'][0]['Segments'][0]['Seats']) >= 1) {
             return $res['data'];
         }
@@ -2885,7 +2899,7 @@ class BenzyFlightApi {
                                                 'is_free'  => $isFree,
                                                 'category' => $category ?: (stripos($desc, 'chicken') !== false || stripos($desc, 'mutton') !== false || stripos($desc, 'fish') !== false ? 'Non-Veg' : 'Veg')
                                             );
-                                        } elseif ($isBaggage && !$isTransit) {
+                                        } elseif ($isBaggage) {
                                             // Baggage (Type: 2) - Not allowed on connecting/transit flights as per airline policy
                                             $baggage[] = array(
                                                 'code'   => $code,
@@ -2913,10 +2927,6 @@ class BenzyFlightApi {
         }
 
         // Pure Live API Mode: No fallback to dummy meals or dummy baggage
-        if ($isTransit) {
-            $baggage = array();
-        }
-
         return array(
             'meals'    => $meals,
             'baggage'  => $baggage,
@@ -4476,8 +4486,8 @@ class BenzyFlightApi {
             );
         }
 
-        $connectTimeout = 4;
-        $execTimeout = $customTimeout ? $customTimeout : 8;
+        $connectTimeout = 10;
+        $execTimeout = $customTimeout ? $customTimeout : 25;
 
         $startTime = microtime(true);
         $ch = curl_init($url);
@@ -4490,6 +4500,15 @@ class BenzyFlightApi {
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $connectTimeout);
         curl_setopt($ch, CURLOPT_TIMEOUT, $execTimeout);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+
+        $proxy = getenv('BENZY_API_PROXY') ?: ($_ENV['BENZY_API_PROXY'] ?? '');
+        if (empty($proxy) && isset($_SERVER['HTTP_HOST']) && strpos($_SERVER['HTTP_HOST'], 'localhost') !== false) {
+            $proxy = '127.0.0.1:1080';
+        }
+        if (!empty($proxy)) {
+            curl_setopt($ch, CURLOPT_PROXY, $proxy);
+            curl_setopt($ch, CURLOPT_PROXYTYPE, CURLPROXY_SOCKS5_HOSTNAME);
+        }
 
         $rawResponse = @curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
