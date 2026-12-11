@@ -276,6 +276,12 @@
                 <span>Group Tours List</span>
             </a>
         </li>
+        <li class="nav-item <?php echo ($active_menu == 'holiday_packages') ? 'active' : ''; ?>">
+            <a href="<?php echo site_url('franchise-admin/holiday-packages'); ?>">
+                <i class="fa-solid fa-suitcase-rolling"></i>
+                <span>Holiday Packages</span>
+            </a>
+        </li>
         <li class="nav-item <?php echo ($active_menu == 'enquiries') ? 'active' : ''; ?>">
             <a href="<?php echo site_url('franchise-admin/enquiries'); ?>">
                 <i class="fa-solid fa-clipboard-question"></i>

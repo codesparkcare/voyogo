@@ -470,13 +470,14 @@
                     <th>NEED</th>
                     <th>FINAL DATE TO CLOSE THE GROUP</th>
                     <th>TICKET STATUS</th>
+                    <th>PDF URL (DRIVE)</th>
                     <th style="text-align: center; width: 90px;">ACTIONS</th>
                 </tr>
             </thead>
             <tbody id="gtTableBody">
                 <?php if (empty($tours)): ?>
                 <tr>
-                    <td colspan="11" style="text-align: center; padding: 48px; color: #94a3b8;">
+                    <td colspan="12" style="text-align: center; padding: 48px; color: #94a3b8;">
                         <i class="fa-solid fa-file-excel" style="font-size: 38px; color: #cbd5e1; margin-bottom: 12px; display: block;"></i>
                         <h4 style="color: #0f172a; margin: 0 0 6px 0;">No Group Tour Follow-Up Records Found</h4>
                         <p style="margin: 0 0 16px 0; font-size: 13px;">Click below to import your Excel sheet (.xls / .xlsx) or add a tour row manually.</p>
@@ -496,7 +497,7 @@
                 ?>
                 <!-- Month Divider Row Matching PDF -->
                 <tr class="month-header-row" data-month-header="<?php echo htmlspecialchars($currentMonth); ?>">
-                    <td colspan="11">
+                    <td colspan="12">
                         <i class="fa-regular fa-calendar-days" style="margin-right: 8px;"></i>
                         <?php echo htmlspecialchars($currentMonth); ?>
                     </td>
@@ -579,6 +580,18 @@
                         </span>
                         <?php else: ?>
                         <span style="color: #94a3b8;">-</span>
+                        <?php endif; ?>
+                    </td>
+
+                    <!-- 11. PDF URL (GOOGLE DRIVE) -->
+                    <td>
+                        <?php $pdfUrl = trim((string)($t['pdf_url'] ?? '')); ?>
+                        <?php if ($pdfUrl !== ''): ?>
+                            <a href="<?php echo htmlspecialchars($pdfUrl); ?>" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="padding: 4px 10px; font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px; color: #0284c7;">
+                                <i class="fa-solid fa-file-pdf"></i> PDF
+                            </a>
+                        <?php else: ?>
+                            <span style="color: #94a3b8;">-</span>
                         <?php endif; ?>
                     </td>
 
@@ -759,6 +772,11 @@
                         <input type="text" name="tour_manager" id="formTourManager" placeholder="e.g. YOGESH">
                     </div>
 
+                    <div class="gt-form-group" style="grid-column: span 2;">
+                        <label>Google Drive PDF URL</label>
+                        <input type="url" name="pdf_url" id="formPdfUrl" placeholder="https://drive.google.com/file/d/...">
+                    </div>
+
                 </div>
 
                 <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
@@ -820,6 +838,7 @@ function editTourRow(tour) {
     document.getElementById('formHandlingPerson').value = tour.handling_person || '';
     document.getElementById('formTravelBag').value = tour.travel_bag || '';
     document.getElementById('formTourManager').value = tour.tour_manager || '';
+    document.getElementById('formPdfUrl').value = tour.pdf_url || '';
 
     document.getElementById('tourRowModal').classList.add('active');
     document.body.style.overflow = 'hidden';
@@ -911,6 +930,7 @@ function processExcelSheetRows(rows) {
                 else if (norm.includes('45')) colMap['reminder_45'] = cIdx;
                 else if (norm.includes('30')) colMap['reminder_30'] = cIdx;
                 else if (norm.includes('TICKET')) colMap['ticket_status'] = cIdx;
+                else if (norm.includes('PDF') || norm.includes('DRIVE') || norm.includes('URL')) colMap['pdf_url'] = cIdx;
                 else if (norm.includes('VISA')) colMap['visa_status'] = cIdx;
                 else if (norm.includes('HANDLING') || norm.includes('PERSON')) colMap['handling_person'] = cIdx;
                 else if (norm.includes('BAG')) colMap['travel_bag'] = cIdx;
@@ -926,7 +946,7 @@ function processExcelSheetRows(rows) {
         headerRowIdx = 0;
         colMap = {
             s_no: 0, tour_date: 1, tour_code: 2, country_name: 3, tour_amount: 4,
-            confirmed: 5, grp_tkn: 6, need: 7, final_date: 8, reminder_45: 8, ticket_status: 9
+            confirmed: 5, grp_tkn: 6, need: 7, final_date: 8, reminder_45: 8, ticket_status: 9, pdf_url: 10
         };
     }
 
@@ -972,6 +992,7 @@ function processExcelSheetRows(rows) {
             reminder_45: finalDateVal,
             reminder_30: String(r[colMap.reminder_30 !== undefined ? colMap.reminder_30 : 9] || '').trim(),
             ticket_status: String(r[colMap.ticket_status !== undefined ? colMap.ticket_status : 9] || '').trim(),
+            pdf_url: (function(v){ v = String(v || '').trim(); return (v === '-' || v === '') ? '' : v; })(r[colMap.pdf_url !== undefined ? colMap.pdf_url : 10]),
             visa_status: String(r[colMap.visa_status !== undefined ? colMap.visa_status : 11] || '').trim(),
             handling_person: String(r[colMap.handling_person !== undefined ? colMap.handling_person : 12] || '').trim(),
             travel_bag: String(r[colMap.travel_bag !== undefined ? colMap.travel_bag : 13] || '').trim(),
@@ -1202,14 +1223,16 @@ function exportTableToExcel() {
     const rows = [];
     rows.push([
         'S. NO', 'DATE', 'TOUR CODE', 'COUNTRY NAME', 'TOUR AMOUNT',
-        'CONFIRMED', 'GRP. SIZE', 'NEED', 'FINAL DATE TO CLOSE THE GROUP', 'TICKET STATUS'
+        'CONFIRMED', 'GRP. SIZE', 'NEED', 'FINAL DATE TO CLOSE THE GROUP', 'TICKET STATUS', 'PDF URL'
     ]);
 
     const dataRows = document.querySelectorAll('.tour-data-row');
     dataRows.forEach(tr => {
         if (tr.style.display === 'none') return;
         const tds = tr.querySelectorAll('td');
-        if (tds.length >= 10) {
+        if (tds.length >= 11) {
+            const pdfLink = tds[10].querySelector('a');
+            const pdfVal = pdfLink ? pdfLink.getAttribute('href') : '-';
             rows.push([
                 tds[0].innerText.trim(),
                 tds[1].innerText.trim(),
@@ -1220,7 +1243,8 @@ function exportTableToExcel() {
                 tds[6].innerText.trim(),
                 tds[7].innerText.trim(),
                 tds[8].innerText.trim(),
-                tds[9].innerText.trim()
+                tds[9].innerText.trim(),
+                pdfVal
             ]);
         }
     });

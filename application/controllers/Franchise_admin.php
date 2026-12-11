@@ -421,7 +421,8 @@ class Franchise_admin extends CI_Controller {
             'travel_bag'      => trim($this->input->post('travel_bag')),
             'tour_manager'    => trim($this->input->post('tour_manager')),
             'month_group'     => trim($this->input->post('month_group')) ?: 'OCTOBER:2026',
-            'notes'           => trim($this->input->post('notes'))
+            'notes'           => trim($this->input->post('notes')),
+            'pdf_url'         => trim((string)$this->input->post('pdf_url'))
         );
 
         $saved_id = $this->Franchise_model->save_group_tour($data, $id);
@@ -634,5 +635,161 @@ class Franchise_admin extends CI_Controller {
 
         fclose($output);
         exit;
+    }
+
+    // =========================================================================
+    // HOLIDAY PACKAGES MANAGEMENT (DYNAMIC CARDS & DETAIL PAGES)
+    // =========================================================================
+
+    public function holiday_packages() {
+        $this->load->model('Holiday_package_model');
+        $data['title'] = 'Holiday Packages Management';
+        $data['active_menu'] = 'holiday_packages';
+        $data['packages'] = $this->Holiday_package_model->get_all_packages();
+
+        $this->load->view('franchise_admin/layout/header', $data);
+        $this->load->view('franchise_admin/holiday_packages', $data);
+        $this->load->view('franchise_admin/layout/footer');
+    }
+
+    public function holiday_package_save() {
+        if ($this->input->method() !== 'post') {
+            redirect('franchise-admin/holiday-packages');
+        }
+        $this->load->model('Holiday_package_model');
+
+        $id = (int)$this->input->post('id');
+        $title = trim((string)$this->input->post('title'));
+        $duration = trim((string)$this->input->post('duration'));
+        $route = trim((string)$this->input->post('route'));
+        $price = trim((string)$this->input->post('price'));
+        $category = trim((string)$this->input->post('category')) ?: 'International';
+        $overview = trim((string)$this->input->post('overview'));
+        $highlights = trim((string)$this->input->post('highlights'));
+        $inclusions = trim((string)$this->input->post('inclusions'));
+        $exclusions = trim((string)$this->input->post('exclusions'));
+        $sort_order = (int)$this->input->post('sort_order');
+        $status = $this->input->post('status') !== null ? (int)$this->input->post('status') : 1;
+        $departure_date = trim((string)$this->input->post('departure_date')) ?: '15 May 2026';
+        $tax_note = trim((string)$this->input->post('tax_note')) ?: 'Includes GST 5% & TCS 2%';
+        $payment_policy = trim((string)$this->input->post('payment_policy'));
+        $cancellation_policy = trim((string)$this->input->post('cancellation_policy'));
+        $faqs_raw = trim((string)$this->input->post('faqs_text'));
+        $faqs_arr = [];
+        if ($faqs_raw !== '') {
+            foreach (explode("\n", $faqs_raw) as $line) {
+                $line = trim($line);
+                if ($line === '') continue;
+                $parts = explode('|', $line, 2);
+                $faqs_arr[] = [
+                    'q' => trim($parts[0]),
+                    'a' => isset($parts[1]) ? trim($parts[1]) : '',
+                ];
+            }
+        }
+
+        $image_path = trim((string)$this->input->post('existing_image'));
+        $image_url_input = trim((string)$this->input->post('image_url'));
+        if ($image_url_input !== '') {
+            $image_path = $image_url_input;
+        }
+
+        if (!empty($_FILES['image_file']['name'])) {
+            $upload_dir = FCPATH . 'assets/images/packages/';
+            if (!is_dir($upload_dir)) {
+                mkdir($upload_dir, 0755, true);
+            }
+            $config['upload_path'] = $upload_dir;
+            $config['allowed_types'] = 'jpg|jpeg|png|webp|gif';
+            $config['max_size'] = 5120;
+            $config['encrypt_name'] = true;
+
+            $this->load->library('upload', $config);
+            if ($this->upload->do_upload('image_file')) {
+                $up = $this->upload->data();
+                $image_path = 'assets/images/packages/' . $up['file_name'];
+            } else {
+                $this->session->set_flashdata('error', 'Image upload failed: ' . strip_tags($this->upload->display_errors()));
+                redirect('franchise-admin/holiday-packages');
+                return;
+            }
+        }
+
+        if ($image_path === '') {
+            $image_path = 'assets/images/voyogo bali.png';
+        }
+
+        $day_labels = $this->input->post('day_label');
+        $day_titles = $this->input->post('day_title');
+        $day_descs = $this->input->post('day_desc');
+        $itinerary = [];
+        if (is_array($day_titles)) {
+            foreach ($day_titles as $idx => $dt) {
+                $dt = trim((string)$dt);
+                $dd = isset($day_descs[$idx]) ? trim((string)$day_descs[$idx]) : '';
+                $dl = isset($day_labels[$idx]) && trim((string)$day_labels[$idx]) !== ''
+                    ? trim((string)$day_labels[$idx])
+                    : ('Day ' . ($idx + 1));
+                if ($dt !== '' || $dd !== '') {
+                    $itinerary[] = [
+                        'day' => $dl,
+                        'title' => $dt,
+                        'description' => $dd,
+                    ];
+                }
+            }
+        }
+
+        $slug = $this->Holiday_package_model->generate_unique_slug($title, $id ?: null);
+
+        $payload = [
+            'title' => $title,
+            'slug' => $slug,
+            'duration' => $duration,
+            'route' => $route,
+            'price' => $price,
+            'image' => $image_path,
+            'category' => $category,
+            'overview' => $overview,
+            'highlights' => $highlights,
+            'itinerary' => json_encode($itinerary),
+            'inclusions' => $inclusions,
+            'exclusions' => $exclusions,
+            'sort_order' => $sort_order,
+            'status' => $status,
+            'departure_date' => $departure_date,
+            'tax_note' => $tax_note,
+            'payment_policy' => $payment_policy,
+            'cancellation_policy' => $cancellation_policy,
+            'faqs' => json_encode($faqs_arr),
+        ];
+
+        if ($id > 0) {
+            $this->Holiday_package_model->update($id, $payload);
+            $this->session->set_flashdata('success', 'Holiday package updated successfully.');
+        } else {
+            $this->Holiday_package_model->create($payload);
+            $this->session->set_flashdata('success', 'Holiday package created successfully.');
+        }
+
+        redirect('franchise-admin/holiday-packages');
+    }
+
+    public function holiday_package_toggle($id) {
+        $this->load->model('Holiday_package_model');
+        $pkg = $this->Holiday_package_model->get_by_id($id);
+        if ($pkg) {
+            $new_status = $pkg->status ? 0 : 1;
+            $this->Holiday_package_model->update($id, ['status' => $new_status]);
+            $this->session->set_flashdata('success', 'Package status updated.');
+        }
+        redirect('franchise-admin/holiday-packages');
+    }
+
+    public function holiday_package_delete($id) {
+        $this->load->model('Holiday_package_model');
+        $this->Holiday_package_model->delete($id);
+        $this->session->set_flashdata('success', 'Holiday package deleted.');
+        redirect('franchise-admin/holiday-packages');
     }
 }

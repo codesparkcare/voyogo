@@ -54,6 +54,7 @@ $route['hotels/autosuggest'] = 'hotels/autosuggest';
 
 /* Voyogo Pages & Services Routes */
 $route['holidays'] = 'holidays';
+$route['holidays/package/(:any)'] = 'Holidays/package/$1';
 $route['visa']     = 'visa';
 $route['forex']    = 'forex';
 $route['cruises']  = 'cruises';
@@ -184,6 +185,10 @@ $route['franchise-admin/enquiry-delete/(:num)']    = 'Franchise_admin/enquiry_de
 $route['franchise-admin/enquiry_delete/(:num)']    = 'Franchise_admin/enquiry_delete/$1';
 $route['franchise-admin/enquiry-export']           = 'Franchise_admin/enquiry_export';
 $route['franchise-admin/enquiries-export']         = 'Franchise_admin/enquiry_export';
+$route['franchise-admin/holiday-packages']         = 'Franchise_admin/holiday_packages';
+$route['franchise-admin/holiday-package-save']     = 'Franchise_admin/holiday_package_save';
+$route['franchise-admin/holiday-package-toggle/(:num)'] = 'Franchise_admin/holiday_package_toggle/$1';
+$route['franchise-admin/holiday-package-delete/(:num)'] = 'Franchise_admin/holiday_package_delete/$1';
 
 // Franchise Store Owner (B2B Portal) & Landing Page
 $route['franchise']                               = 'Franchise/index';
