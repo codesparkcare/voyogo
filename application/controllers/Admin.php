@@ -996,6 +996,14 @@ class Admin extends CI_Controller {
         $saved_debug = $this->db->db_debug;
         $this->db->db_debug = FALSE;
 
+        // Ensure franchise_group_tours has pdf_url column before running schema.sql updates
+        if ($this->db->table_exists('franchise_group_tours')) {
+            $gt_fields = $this->db->list_fields('franchise_group_tours');
+            if (!in_array('pdf_url', $gt_fields)) {
+                $this->db->query("ALTER TABLE franchise_group_tours ADD COLUMN pdf_url VARCHAR(500) NULL AFTER notes");
+            }
+        }
+
         $schemaFile = APPPATH . 'config/schema.sql';
         $executed = 0;
 
