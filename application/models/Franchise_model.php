@@ -385,13 +385,6 @@ class Franchise_model extends CI_Model {
         if (!$this->db->field_exists('final_date', 'franchise_group_tours')) {
             $this->db->query("ALTER TABLE `franchise_group_tours` ADD COLUMN `final_date` varchar(100) DEFAULT NULL AFTER `need`");
         }
-
-        // Auto-seed user dataset if empty or if new data not present
-        $total = $this->db->count_all('franchise_group_tours');
-        $hasNew = $this->db->where('month_group', 'OCTOBER:2026')->where('tour_code', 'KIX221026')->count_all_results('franchise_group_tours');
-        if ($total == 0 || $hasNew == 0) {
-            $this->seed_default_group_tours();
-        }
     }
 
     public function get_group_tours($month_group = null, $search = null) {
