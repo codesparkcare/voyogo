@@ -569,12 +569,13 @@
                             <th>NEED</th>
                             <th>FINAL DATE TO CLOSE THE GROUP</th>
                             <th>TICKET STATUS</th>
+                            <th style="text-align: center;">DOWNLOAD</th>
                         </tr>
                     </thead>
                     <tbody id="tourTableBody">
                         <?php if (empty($tours)): ?>
                         <tr>
-                            <td colspan="10" style="text-align: center; padding: 40px; color: #94a3b8;">
+                            <td colspan="11" style="text-align: center; padding: 40px; color: #94a3b8;">
                                 <i class="fa-regular fa-folder-open" style="font-size: 32px; display: block; margin-bottom: 10px; color: #cbd5e1;"></i>
                                 No group tour records found for this selection.
                             </td>
@@ -590,7 +591,7 @@
                         ?>
                         <!-- Month Divider Row Matching PDF -->
                         <tr class="month-header-row" data-month-header="<?php echo htmlspecialchars($currentMonth); ?>">
-                            <td colspan="10">
+                            <td colspan="11">
                                 <i class="fa-regular fa-calendar-days" style="margin-right: 6px;"></i>
                                 <?php echo htmlspecialchars($currentMonth); ?>
                             </td>
@@ -691,6 +692,18 @@
                                     <span class="badge-status <?php echo (stripos($tktStatus, 'ONLINE') !== false) ? 'visa-include' : 'ticket-taken'; ?>">
                                         <?php echo htmlspecialchars($tktStatus); ?>
                                     </span>
+                                <?php else: ?>
+                                    <span style="color: #cbd5e1;">-</span>
+                                <?php endif; ?>
+                            </td>
+
+                            <!-- 11. DOWNLOAD PDF -->
+                            <td style="text-align: center;">
+                                <?php $pdfUrl = trim((string)($t['pdf_url'] ?? '')); ?>
+                                <?php if ($pdfUrl !== ''): ?>
+                                    <a href="<?php echo site_url('franchise/download-tour-pdf/' . (int)$t['id']); ?>" style="display: inline-flex; align-items: center; gap: 5px; background: #0b1938; color: #fff; padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; text-decoration: none;">
+                                        <i class="fa-solid fa-download"></i> Download
+                                    </a>
                                 <?php else: ?>
                                     <span style="color: #cbd5e1;">-</span>
                                 <?php endif; ?>
