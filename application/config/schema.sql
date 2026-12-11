@@ -540,3 +540,30 @@ CREATE TABLE IF NOT EXISTS `exclusive_deals` (
 
 
 
+
+CREATE TABLE IF NOT EXISTS `holiday_packages` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `title` varchar(255) NOT NULL,
+  `slug` varchar(255) NOT NULL,
+  `duration` varchar(100) NOT NULL,
+  `route` varchar(255) NOT NULL,
+  `price` varchar(100) NOT NULL,
+  `image` varchar(500) NOT NULL,
+  `category` varchar(100) DEFAULT 'International',
+  `overview` text DEFAULT NULL,
+  `highlights` text DEFAULT NULL,
+  `itinerary` longtext DEFAULT NULL,
+  `inclusions` text DEFAULT NULL,
+  `exclusions` text DEFAULT NULL,
+  `status` tinyint(1) NOT NULL DEFAULT 1,
+  `sort_order` int(11) NOT NULL DEFAULT 0,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `updated_at` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
+  `departure_date` varchar(100) DEFAULT '15 May 2026',
+  `tax_note` varchar(150) DEFAULT 'Includes GST 5% & TCS 2%',
+  `payment_policy` text DEFAULT NULL,
+  `cancellation_policy` text DEFAULT NULL,
+  `faqs` longtext DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `slug` (`slug`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
