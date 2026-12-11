@@ -503,7 +503,8 @@ class Franchise_model extends CI_Model {
                 'travel_bag'      => isset($r['travel_bag']) ? trim($r['travel_bag']) : null,
                 'tour_manager'    => isset($r['tour_manager']) ? trim($r['tour_manager']) : null,
                 'month_group'     => isset($r['month_group']) ? trim($r['month_group']) : null,
-                'notes'           => isset($r['notes']) ? trim($r['notes']) : null
+                'notes'           => isset($r['notes']) ? trim($r['notes']) : null,
+                'pdf_url'         => isset($r['pdf_url']) ? trim($r['pdf_url']) : null
             );
             $inserted++;
 
