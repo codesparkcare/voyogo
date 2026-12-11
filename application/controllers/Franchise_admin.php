@@ -376,6 +376,7 @@ class Franchise_admin extends CI_Controller {
                             'handling_person' => $data[12] ?? '',
                             'travel_bag'      => $data[13] ?? '',
                             'tour_manager'    => $data[14] ?? '',
+                            'pdf_url'         => trim((string)($data[10] ?? '')),
                             'month_group'     => $active_month
                         );
                     }
