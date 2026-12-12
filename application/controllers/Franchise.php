@@ -3513,15 +3513,120 @@ class Franchise extends CI_Controller {
 
     public function wallet_ledger() {
         $store = $this->_check_auth();
+        $this->load->model('Admin_model');
 
-        $data['title']       = 'Wallet Statement / Passbook - Voyogo B2B';
-        $data['active_menu'] = 'wallet_ledger';
-        $data['store']       = $store;
-        $data['ledger']      = $this->Franchise_model->get_wallet_ledger($store['id'], 100);
+        $data['title']             = 'Wallet Statement / Passbook - Voyogo B2B';
+        $data['active_menu']       = 'wallet_ledger';
+        $data['store']             = $store;
+        $data['ledger']            = $this->Franchise_model->get_wallet_ledger($store['id'], 100);
+        $data['razorpay_settings'] = $this->Admin_model->get_razorpay_settings();
 
         $this->load->view('franchise/layout/header', $data);
         $this->load->view('franchise/wallet_ledger', $data);
         $this->load->view('franchise/layout/footer');
+    }
+
+    public function wallet_create_order() {
+        header('Content-Type: application/json');
+        $store = $this->_check_auth();
+        $amount = floatval($this->input->post('amount'));
+        if ($amount < 100 || $amount > 500000) {
+            echo json_encode(['status' => false, 'error' => 'Please enter an amount between ₹100 and ₹5,00,000.']);
+            return;
+        }
+
+        $this->load->model('Admin_model');
+        $rzp = $this->Admin_model->get_razorpay_settings();
+        $key_id     = trim($rzp['key_id'] ?? '');
+        $key_secret = trim($rzp['key_secret'] ?? '');
+        if (empty($key_id) || empty($key_secret)) {
+            echo json_encode(['status' => false, 'error' => 'Razorpay is not configured. Please contact admin.']);
+            return;
+        }
+
+        $paise = (int) round($amount * 100);
+        $payload = json_encode([
+            'amount'          => $paise,
+            'currency'        => 'INR',
+            'receipt'         => 'FW_' . $store['id'] . '_' . time(),
+            'payment_capture' => 1
+        ]);
+
+        $ch = curl_init('https://api.razorpay.com/v1/orders');
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_POST, true);
+        curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);
+        curl_setopt($ch, CURLOPT_USERPWD, $key_id . ':' . $key_secret);
+        curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 20);
+        $resp = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+
+        $data = json_decode($resp, true);
+        if ($httpCode !== 200 || empty($data['id'])) {
+            $err = $data['error']['description'] ?? 'Failed to create Razorpay order.';
+            echo json_encode(['status' => false, 'error' => $err]);
+            return;
+        }
+
+        echo json_encode([
+            'status'   => true,
+            'order_id' => $data['id'],
+            'amount'   => $paise,
+            'key_id'   => $key_id
+        ]);
+    }
+
+    public function wallet_verify_payment() {
+        header('Content-Type: application/json');
+        $store = $this->_check_auth();
+
+        $razorpay_order_id   = trim((string)$this->input->post('razorpay_order_id'));
+        $razorpay_payment_id = trim((string)$this->input->post('razorpay_payment_id'));
+        $razorpay_signature  = trim((string)$this->input->post('razorpay_signature'));
+        $amount              = floatval($this->input->post('amount'));
+
+        if (empty($razorpay_order_id) || empty($razorpay_payment_id) || empty($razorpay_signature) || $amount <= 0) {
+            echo json_encode(['status' => false, 'error' => 'Invalid payment details.']);
+            return;
+        }
+
+        $this->load->model('Admin_model');
+        $rzp = $this->Admin_model->get_razorpay_settings();
+        $key_secret = trim($rzp['key_secret'] ?? '');
+
+        $expected_sig = hash_hmac('sha256', $razorpay_order_id . '|' . $razorpay_payment_id, $key_secret);
+        if (!hash_equals($expected_sig, $razorpay_signature)) {
+            echo json_encode(['status' => false, 'error' => 'Payment signature verification failed.']);
+            return;
+        }
+
+        // Prevent duplicate credit for the same payment_id
+        $exists = $this->db->where('ref_type', 'razorpay_topup')
+            ->where('remarks LIKE', '%' . $razorpay_payment_id . '%')
+            ->count_all_results('franchise_wallet_transactions');
+        if ($exists > 0) {
+            echo json_encode(['status' => true, 'message' => 'Wallet already credited for this payment.']);
+            return;
+        }
+
+        $remarks = 'Razorpay Wallet Top-up (Payment ID: ' . $razorpay_payment_id . ')';
+        $res = $this->Franchise_model->update_wallet_balance(
+            $store['id'],
+            'CREDIT',
+            $amount,
+            'razorpay_topup',
+            null,
+            $remarks,
+            $store['agent_code']
+        );
+
+        if ($res) {
+            echo json_encode(['status' => true, 'message' => '₹' . number_format($amount, 2) . ' added to your wallet!']);
+        } else {
+            echo json_encode(['status' => false, 'error' => 'Failed to update wallet balance.']);
+        }
     }
 
     // =========================================================================

@@ -16,10 +16,13 @@
     </div>
 
     <div style="text-align: right; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 16px 20px; max-width: 320px;">
-        <div style="font-size: 12px; font-weight: 700; color: #fde047; margin-bottom: 4px;"><i class="fa-solid fa-circle-info"></i> Need Wallet Top-up?</div>
-        <div style="font-size: 12px; color: #e2e8f0; line-height: 1.4;">
-            Contact your Voyogo Franchise Account Manager to transfer funds and update your float instantly.
+        <div style="font-size: 12px; font-weight: 700; color: #86efac; margin-bottom: 6px;"><i class="fa-solid fa-wallet"></i> Instant Wallet Top-up</div>
+        <div style="font-size: 12px; color: #e2e8f0; line-height: 1.4; margin-bottom: 12px;">
+            Add funds instantly via UPI, NetBanking, or Card using Razorpay.
         </div>
+        <button type="button" onclick="openAddMoneyModal()" style="background: #22c55e; color: #ffffff; border: none; border-radius: 8px; padding: 10px 18px; font-size: 13px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 4px 12px rgba(34, 197, 94, 0.35);">
+            <i class="fa-solid fa-plus"></i> Add Money
+        </button>
     </div>
 </div>
 
@@ -91,3 +94,120 @@
         </tbody>
     </table>
 </div>
+
+<!-- Add Money Modal -->
+<div id="addMoneyModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.6); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#ffffff; border-radius:16px; width:100%; max-width:420px; padding:24px; box-shadow:0 20px 40px rgba(0,0,0,0.2);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+            <h3 style="margin:0; font-size:18px; font-weight:800; color:#0f172a;">Add Money to Wallet</h3>
+            <button type="button" onclick="closeAddMoneyModal()" style="background:none; border:none; font-size:20px; color:#64748b; cursor:pointer;">&times;</button>
+        </div>
+
+        <label style="display:block; font-size:12px; font-weight:700; color:#475569; margin-bottom:6px;">Enter Amount (INR)</label>
+        <input type="number" id="topupAmount" min="100" max="500000" placeholder="e.g. 5000" style="width:100%; padding:11px 14px; border:1.5px solid #cbd5e1; border-radius:8px; font-size:15px; font-weight:700; color:#0f172a; box-sizing:border-box; margin-bottom:12px;" />
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
+            <button type="button" onclick="setTopupAmount(1000)" style="padding:6px 12px; border:1px solid #cbd5e1; border-radius:6px; background:#f8fafc; font-size:12px; font-weight:600; cursor:pointer;">+ ₹1,000</button>
+            <button type="button" onclick="setTopupAmount(5000)" style="padding:6px 12px; border:1px solid #cbd5e1; border-radius:6px; background:#f8fafc; font-size:12px; font-weight:600; cursor:pointer;">+ ₹5,000</button>
+            <button type="button" onclick="setTopupAmount(10000)" style="padding:6px 12px; border:1px solid #cbd5e1; border-radius:6px; background:#f8fafc; font-size:12px; font-weight:600; cursor:pointer;">+ ₹10,000</button>
+            <button type="button" onclick="setTopupAmount(25000)" style="padding:6px 12px; border:1px solid #cbd5e1; border-radius:6px; background:#f8fafc; font-size:12px; font-weight:600; cursor:pointer;">+ ₹25,000</button>
+        </div>
+
+        <div id="topupError" style="display:none; background:#fef2f2; color:#dc2626; padding:10px 12px; border-radius:8px; font-size:12.5px; margin-bottom:12px;"></div>
+
+        <button type="button" id="payNowBtn" onclick="startRazorpayTopup()" style="width:100%; background:#09204b; color:#ffffff; border:none; border-radius:8px; padding:12px; font-size:14px; font-weight:700; cursor:pointer;">
+            Proceed to Pay via Razorpay
+        </button>
+    </div>
+</div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+function openAddMoneyModal() {
+    document.getElementById('topupError').style.display = 'none';
+    document.getElementById('addMoneyModal').style.display = 'flex';
+}
+function closeAddMoneyModal() {
+    document.getElementById('addMoneyModal').style.display = 'none';
+}
+function setTopupAmount(val) {
+    document.getElementById('topupAmount').value = val;
+}
+function showTopupError(msg) {
+    var el = document.getElementById('topupError');
+    el.textContent = msg;
+    el.style.display = 'block';
+}
+function startRazorpayTopup() {
+    var amount = parseFloat(document.getElementById('topupAmount').value);
+    if (!amount || amount < 100 || amount > 500000) {
+        showTopupError('Please enter an amount between ₹100 and ₹5,00,000.');
+        return;
+    }
+    var btn = document.getElementById('payNowBtn');
+    btn.disabled = true;
+    btn.textContent = 'Creating order...';
+    document.getElementById('topupError').style.display = 'none';
+
+    var formData = new FormData();
+    formData.append('amount', amount);
+
+    fetch('<?php echo site_url('franchise/wallet_create_order'); ?>', {
+        method: 'POST',
+        body: formData
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+        btn.disabled = false;
+        btn.textContent = 'Proceed to Pay via Razorpay';
+        if (!res.status) {
+            showTopupError(res.error || 'Could not initiate payment.');
+            return;
+        }
+        var options = {
+            key: res.key_id,
+            amount: res.amount,
+            currency: 'INR',
+            name: 'Voyogo B2B Wallet',
+            description: 'Franchise Wallet Top-up (<?php echo htmlspecialchars($store['agent_code']); ?>)',
+            order_id: res.order_id,
+            prefill: {
+                name: '<?php echo htmlspecialchars($store['store_name']); ?>',
+                email: '<?php echo htmlspecialchars($store['email'] ?? ''); ?>',
+                contact: '<?php echo htmlspecialchars($store['phone'] ?? ''); ?>'
+            },
+            theme: { color: '#09204b' },
+            handler: function(response) {
+                var vData = new FormData();
+                vData.append('razorpay_order_id', response.razorpay_order_id);
+                vData.append('razorpay_payment_id', response.razorpay_payment_id);
+                vData.append('razorpay_signature', response.razorpay_signature);
+                vData.append('amount', amount);
+
+                fetch('<?php echo site_url('franchise/wallet_verify_payment'); ?>', {
+                    method: 'POST',
+                    body: vData
+                })
+                .then(function(r2) { return r2.json(); })
+                .then(function(vRes) {
+                    if (vRes.status) {
+                        window.location.reload();
+                    } else {
+                        showTopupError(vRes.error || 'Payment verification failed.');
+                    }
+                })
+                .catch(function() {
+                    showTopupError('Network error while verifying payment.');
+                });
+            }
+        };
+        var rzp = new Razorpay(options);
+        rzp.open();
+    })
+    .catch(function() {
+        btn.disabled = false;
+        btn.textContent = 'Proceed to Pay via Razorpay';
+        showTopupError('Network error. Please try again.');
+    });
+}
+</script>
