@@ -40,10 +40,14 @@
         position: static;
         display: flex;
         flex-direction: row;
-        overflow-x: auto;
+        flex-wrap: nowrap;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
     }
+    .gt-b2b-sidebar::-webkit-scrollbar { display: none; }
     .gt-nav-link {
-        flex: 1;
+        flex: 0 0 auto;
         justify-content: center;
         padding: 12px 14px;
         white-space: nowrap;
