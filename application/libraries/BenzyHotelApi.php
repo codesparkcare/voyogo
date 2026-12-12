@@ -269,7 +269,7 @@ class BenzyHotelApi {
             'tirunelveli' => array('locationId' => '357389', 'country' => 'IN', 'lat' => '8.713913', 'long' => '77.756653'),
             'mumbai'      => array('locationId' => '247112', 'country' => 'IN', 'lat' => '19.076090', 'long' => '72.877426'),
             'bombay'      => array('locationId' => '247112', 'country' => 'IN', 'lat' => '19.076090', 'long' => '72.877426'),
-            'goa'         => array('locationId' => '329184', 'country' => 'IN', 'lat' => '15.299326', 'long' => '74.123996'),
+            'goa'         => array('locationId' => '328959', 'country' => 'IN', 'lat' => '15.498995', 'long' => '73.828214'),
             'delhi'       => array('locationId' => '247076', 'country' => 'IN', 'lat' => '28.613939', 'long' => '77.209021'),
             'new delhi'   => array('locationId' => '247076', 'country' => 'IN', 'lat' => '28.613939', 'long' => '77.209021'),
             'bengaluru'   => array('locationId' => '247124', 'country' => 'IN', 'lat' => '12.971599', 'long' => '77.594563'),
