@@ -497,7 +497,7 @@ class Api extends CI_Controller {
                 'review_count'       => (int)($h['reviews_count'] ?? 142),
                 'address'            => $h['address'] ?? ($city . ', ' . $countryCode),
                 'thumbnail_image'    => $h['image'] ?? ($h['HeroImage'] ?? 'https://voyogos.com/assets/images/about_bali_temple.jpg'),
-                'images'             => $h['images'] ?? array(),
+                'images'             => $h['gallery'] ?? ($h['images'] ?? array()),
                 'lat'                => $h['lat'] ?? ($h['geoCode']['lat'] ?? null),
                 'lng'                => $h['lng'] ?? ($h['geoCode']['long'] ?? null),
                 'price_per_night'    => $pricePerNight,
