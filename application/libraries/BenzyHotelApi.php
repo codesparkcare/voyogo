@@ -453,7 +453,25 @@ class BenzyHotelApi {
             $contentRes = $this->makeRequest('HotelContent_POST', $altContentUrl, array('limit' => '50', 'offset' => '-1', 'filterdata' => 'false'), 'POST', $token);
         }
 
+        $ratesByHotelId = array();
+        if (!empty($rateRes['json']['hotels'])) {
+            foreach ($rateRes['json']['hotels'] as $rh) {
+                if (!empty($rh['id']) && isset($rh['rate'])) {
+                    $ratesByHotelId[(string)$rh['id']] = $rh['rate'];
+                }
+            }
+        }
+
         $apiHotels = !empty($contentRes['json']['hotels']) ? $contentRes['json']['hotels'] : (!empty($rateRes['json']['hotels']) ? $rateRes['json']['hotels'] : array());
+        if (!empty($contentRes['json']['hotels']) && !empty($ratesByHotelId)) {
+            foreach ($apiHotels as &$h) {
+                $hid = (string)($h['id'] ?? '');
+                if ($hid !== '' && isset($ratesByHotelId[$hid]) && !isset($h['rate'])) {
+                    $h['rate'] = $ratesByHotelId[$hid];
+                }
+            }
+            unset($h);
+        }
 
         if (!empty($apiHotels)) {
             $formatted = $this->formatHotelResults($apiHotels, $searchId, $searchTracingKey);
