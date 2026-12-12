@@ -93,6 +93,14 @@ class Api_log_model extends CI_Model {
                 $ip = $this->input->ip_address();
             }
 
+            $maxPayloadBytes = 500000;
+            if (is_string($request_payload) && strlen($request_payload) > $maxPayloadBytes) {
+                $request_payload = substr($request_payload, 0, $maxPayloadBytes) . '... [TRUNCATED]';
+            }
+            if (is_string($response_payload) && strlen($response_payload) > $maxPayloadBytes) {
+                $response_payload = substr($response_payload, 0, $maxPayloadBytes) . '... [TRUNCATED]';
+            }
+
             $data = array(
                 'service_type'      => strtolower(trim($service_type)),
                 'action_name'       => trim($action_name),
@@ -107,8 +115,12 @@ class Api_log_model extends CI_Model {
                 'created_at'        => date('Y-m-d H:i:s')
             );
 
+            $saved_debug = $this->db->db_debug;
+            $this->db->db_debug = FALSE;
             $this->db->insert('api_logs', $data);
-            return $this->db->insert_id();
+            $insert_id = $this->db->insert_id();
+            $this->db->db_debug = $saved_debug;
+            return $insert_id;
         } catch (Exception $e) {
             log_message('error', 'Failed to insert API log: ' . $e->getMessage());
             return false;
