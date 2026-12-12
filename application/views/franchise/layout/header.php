@@ -651,8 +651,9 @@
                 overflow-x: auto;
                 -webkit-overflow-scrolling: touch;
                 scrollbar-width: none;
-                width: 100%;
-                max-width: 100%;
+                width: 100% !important;
+                min-width: 100% !important;
+                max-width: 100% !important;
                 border-radius: 10px;
                 box-sizing: border-box;
             }

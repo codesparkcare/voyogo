@@ -36,7 +36,9 @@
         grid-template-columns: 1fr;
     }
     .gt-b2b-sidebar {
-        width: 100%;
+        width: 100% !important;
+        min-width: 100% !important;
+        max-width: 100% !important;
         position: static;
         display: flex;
         flex-direction: row;
