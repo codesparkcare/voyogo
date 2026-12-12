@@ -1,10 +1,10 @@
-<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 24px;">
     <div>
         <h2 style="font-size: 22px; font-weight: 800; color: #0f172a;">Agency Booking History</h2>
         <p style="font-size: 13px; color: #64748b;">Review confirmed tickets, hotel vouchers, and reprint client itineraries.</p>
     </div>
 
-    <div style="display: flex; gap: 10px;">
+    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
         <a href="<?php echo site_url('franchise/flight'); ?>" style="background: #78B722; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 6px; font-size: 13.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
             <i class="fa-solid fa-plus"></i> New Flight Booking
         </a>
@@ -15,7 +15,7 @@
 </div>
 
 <!-- Tabs Navigation -->
-<div style="display: flex; gap: 12px; margin-bottom: 20px; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px;">
+<div style="display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; flex-wrap: nowrap;">
     <button type="button" id="tabBtnFlights" class="tab-btn active" onclick="switchBookingTab('flights')">
         <i class="fa-solid fa-plane-departure"></i> Flight Bookings (<?php echo count($flight_bookings ?? []); ?>)
     </button>
@@ -29,8 +29,8 @@
 
 <!-- Flight Bookings List -->
 <div id="tabFlights" class="tab-content">
-    <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
-        <table style="width: 100%; border-collapse: collapse; font-size: 13.5px;">
+    <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
+        <table style="width: 100%; min-width: 680px; border-collapse: collapse; font-size: 13.5px;">
             <thead>
                 <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
                     <th style="padding: 14px 18px; text-align: left; font-weight: 700; color: #475569;">PNR & Ref</th>
@@ -93,8 +93,8 @@
 
 <!-- Hotel Bookings List -->
 <div id="tabHotels" class="tab-content" style="display: none;">
-    <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
-        <table style="width: 100%; border-collapse: collapse; font-size: 13.5px;">
+    <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; overflow-x: auto; -webkit-overflow-scrolling: touch; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
+        <table style="width: 100%; min-width: 680px; border-collapse: collapse; font-size: 13.5px;">
             <thead>
                 <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
                     <th style="padding: 14px 18px; text-align: left; font-weight: 700; color: #475569;">Booking Ref</th>
