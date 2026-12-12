@@ -952,3 +952,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 <span><?php echo $this->session->flashdata('error'); ?></span>
             </div>
     <?php endif; ?>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var activeTab = document.querySelector('.f-sidebar-nav .f-side-link.active, .gt-b2b-sidebar .gt-nav-link.active');
+    if (activeTab && window.innerWidth <= 900) {
+        activeTab.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+    }
+});
+</script>
