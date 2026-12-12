@@ -59,7 +59,8 @@ $status_filter = $status_filter ?? '';
 
 <!-- Held Bookings List Table -->
 <div style="background: #ffffff; border: 1.5px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.03);">
-    <table style="width: 100%; border-collapse: collapse; font-size: 13.5px;">
+    <div style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
+    <table style="width: 100%; min-width: 680px; border-collapse: collapse; font-size: 13.5px;">
         <thead>
             <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
                 <th style="padding: 14px 18px; text-align: left; font-weight: 700; color: #475569;">Hold PNR &amp; Ref</th>
