@@ -1,3 +1,35 @@
+<div class="f-main-layout" style="margin-bottom: 24px;">
+    <div class="f-sidebar-nav">
+        <a href="<?php echo site_url('franchise/flight'); ?>" class="f-side-link">
+            <i class="fa-solid fa-plane-departure"></i>
+            <span>Flight</span>
+        </a>
+        <a href="<?php echo site_url('franchise/hotel'); ?>" class="f-side-link">
+            <i class="fa-solid fa-hotel"></i>
+            <span>Hotel</span>
+        </a>
+        <a href="<?php echo site_url('franchise/group-tours'); ?>" class="f-side-link">
+            <i class="fa-solid fa-users-rectangle"></i>
+            <span><span class="f-side-text-desktop">Group Tours List</span><span class="f-side-text-mobile">Group Tours</span></span>
+        </a>
+        <a href="<?php echo site_url('franchise/bookings'); ?>" class="f-side-link">
+            <i class="fa-solid fa-clipboard-list"></i>
+            <span>My Bookings</span>
+        </a>
+        <a href="<?php echo site_url('franchise/hold_bookings'); ?>" class="f-side-link">
+            <i class="fa-solid fa-hand-holding-dollar"></i>
+            <span>Hold Bookings</span>
+        </a>
+        <a href="<?php echo site_url('franchise/wallet_ledger'); ?>" class="f-side-link active">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+            <span>Wallet Passbook</span>
+        </a>
+        <a href="<?php echo site_url('franchise/logout'); ?>" class="f-side-link" style="color: #dc2626;">
+            <i class="fa-solid fa-right-from-bracket" style="color: #dc2626;"></i>
+            <span>Logout</span>
+        </a>
+    </div>
+    <div class="f-main-content" style="min-width: 0; width: 100%;">
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
     <div>
         <h2 style="font-size: 22px; font-weight: 800; color: #0f172a;">Store Wallet Statement & Passbook</h2>
@@ -219,3 +251,5 @@ function startRazorpayTopup() {
     .wallet-topup-box { text-align: left !important; max-width: 100% !important; width: 100% !important; }
 }
 </style>
+    </div>
+</div>
