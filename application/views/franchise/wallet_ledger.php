@@ -6,16 +6,16 @@
 </div>
 
 <!-- Wallet Float Summary Card -->
-<div style="background: linear-gradient(135deg, #09204b 0%, #1e3a8a 100%); border-radius: 16px; padding: 28px 32px; color: #ffffff; margin-bottom: 24px; box-shadow: 0 10px 25px -5px rgba(9, 32, 75, 0.2); display: flex; justify-content: space-between; align-items: center;">
-    <div>
+<div class="wallet-summary-card" style="background: linear-gradient(135deg, #09204b 0%, #1e3a8a 100%); border-radius: 16px; padding: 28px 32px; color: #ffffff; margin-bottom: 24px; box-shadow: 0 10px 25px -5px rgba(9, 32, 75, 0.2); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px;">
+    <div style="flex: 1 1 240px;">
         <span style="font-size: 12px; font-weight: 700; color: #86efac; text-transform: uppercase; letter-spacing: 0.5px;">Available Booking Float</span>
-        <div style="font-size: 36px; font-weight: 800; margin: 4px 0;">₹ <?php echo number_format($store['wallet_balance'], 2); ?></div>
+        <div class="wallet-balance-amt" style="font-size: 36px; font-weight: 800; margin: 4px 0;">₹ <?php echo number_format($store['wallet_balance'], 2); ?></div>
         <div style="font-size: 13px; color: #cbd5e1;">
             Agent Code: <strong><?php echo htmlspecialchars($store['agent_code']); ?></strong> &bull; Agency: <strong><?php echo htmlspecialchars($store['store_name']); ?></strong>
         </div>
     </div>
 
-    <div style="text-align: right; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 16px 20px; max-width: 320px;">
+    <div class="wallet-topup-box" style="text-align: right; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 16px 20px; flex: 1 1 260px; max-width: 340px;">
         <div style="font-size: 12px; font-weight: 700; color: #86efac; margin-bottom: 6px;"><i class="fa-solid fa-wallet"></i> Instant Wallet Top-up</div>
         <div style="font-size: 12px; color: #e2e8f0; line-height: 1.4; margin-bottom: 12px;">
             Add funds instantly via UPI, NetBanking, or Card using Razorpay.
@@ -33,7 +33,8 @@
         <span style="font-size: 12px; color: #64748b;">Showing last 100 transactions</span>
     </div>
 
-    <table style="width: 100%; border-collapse: collapse; font-size: 13.5px;">
+    <div style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
+    <table style="width: 100%; min-width: 680px; border-collapse: collapse; font-size: 13.5px;">
         <thead>
             <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
                 <th style="padding: 12px 18px; text-align: left; font-weight: 700; color: #475569;">Date & Time</th>
@@ -211,3 +212,10 @@ function startRazorpayTopup() {
     });
 }
 </script>
+<style>
+@media (max-width: 640px) {
+    .wallet-summary-card { padding: 20px !important; }
+    .wallet-balance-amt { font-size: 28px !important; }
+    .wallet-topup-box { text-align: left !important; max-width: 100% !important; width: 100% !important; }
+}
+</style>
