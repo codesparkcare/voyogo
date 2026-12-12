@@ -118,6 +118,15 @@ class BenzyHotelApi {
         curl_setopt($ch, CURLOPT_TIMEOUT, 25);
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
 
+        $proxy = getenv('BENZY_API_PROXY') ?: ($_ENV['BENZY_API_PROXY'] ?? '');
+        if (empty($proxy) && isset($_SERVER['HTTP_HOST']) && strpos($_SERVER['HTTP_HOST'], 'localhost') !== false) {
+            $proxy = '127.0.0.1:1080';
+        }
+        if (!empty($proxy)) {
+            curl_setopt($ch, CURLOPT_PROXY, $proxy);
+            curl_setopt($ch, CURLOPT_PROXYTYPE, CURLPROXY_SOCKS5_HOSTNAME);
+        }
+
         if (strtoupper($method) === 'POST') {
             curl_setopt($ch, CURLOPT_POST, true);
             curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
