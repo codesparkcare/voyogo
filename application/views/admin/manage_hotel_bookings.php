@@ -66,6 +66,9 @@
                             <td><small class="text-muted font-monospace"><?php echo htmlspecialchars($b['supplier_reference'] ?? ($b['payment_id'] ?? '-')); ?></small></td>
                             <td>
                                 <?php 
+                                if (!class_exists('Hotel_model')) {
+                                    get_instance()->load->model('Hotel_model');
+                                }
                                 $statusCode = $b['booking_status_code'] ?? '';
                                 $statusInfo = !empty($statusCode) ? Hotel_model::get_status_info($statusCode) : null;
                                 $badgeClass = $statusInfo ? ('bg-' . $statusInfo['badge']) : (($bStatus == 'Confirmed') ? 'bg-success' : (($bStatus == 'Cancelled') ? 'bg-danger' : 'bg-warning'));
