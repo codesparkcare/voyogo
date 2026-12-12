@@ -457,6 +457,22 @@
             <i class="fa-solid fa-users-rectangle" style="color: #ea580c;"></i>
             <span>Group Tours List</span>
         </a>
+        <a href="<?php echo site_url('franchise/bookings'); ?>" class="gt-nav-link">
+            <i class="fa-solid fa-clipboard-list"></i>
+            <span>My Bookings</span>
+        </a>
+        <a href="<?php echo site_url('franchise/hold_bookings'); ?>" class="gt-nav-link">
+            <i class="fa-solid fa-hand-holding-dollar"></i>
+            <span>Hold Bookings</span>
+        </a>
+        <a href="<?php echo site_url('franchise/wallet_ledger'); ?>" class="gt-nav-link">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+            <span>Wallet Passbook</span>
+        </a>
+        <a href="<?php echo site_url('franchise/logout'); ?>" class="gt-nav-link" style="color: #dc2626;">
+            <i class="fa-solid fa-right-from-bracket" style="color: #dc2626;"></i>
+            <span>Logout</span>
+        </a>
     </aside>
 
     <!-- Right Content Area: Read-Only Master Board -->
