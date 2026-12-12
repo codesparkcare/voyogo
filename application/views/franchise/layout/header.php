@@ -646,24 +646,26 @@
                 display: inline;
             }
             .f-sidebar-nav {
-                display: grid;
-                grid-template-columns: 1fr 1fr 1.15fr;
+                display: flex;
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
                 width: 100%;
                 max-width: 100%;
-                overflow: hidden;
                 border-radius: 10px;
                 box-sizing: border-box;
             }
+            .f-sidebar-nav::-webkit-scrollbar { display: none; }
             .f-side-link {
+                flex: 0 0 auto;
                 justify-content: center;
-                padding: 11px 4px !important;
-                font-size: 12px !important;
+                padding: 11px 14px !important;
+                font-size: 12.5px !important;
                 border-left: none !important;
                 border-bottom: 3px solid transparent;
                 text-align: center;
-                gap: 5px;
-                min-width: 0;
-                overflow: hidden;
+                gap: 6px;
                 white-space: nowrap;
             }
             .f-side-link.active {
