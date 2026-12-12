@@ -464,10 +464,8 @@ class BenzyHotelApi {
             );
         }
 
-        // Resilient Fallback for UI demonstration & testing
-        $fallback = $this->getFallbackHotels($city, $checkin, $checkout);
         return array(
-            'hotels'           => $this->formatHotelResults($fallback, $searchId, $searchTracingKey),
+            'hotels'           => array(),
             'searchId'         => $searchId,
             'searchTracingKey' => $searchTracingKey
         );

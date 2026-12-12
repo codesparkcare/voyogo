@@ -486,17 +486,20 @@ class Api extends CI_Controller {
 
         $formattedHotels = array();
         foreach ($rawHotels as $h) {
-            $pricePerNight = (float)($h['min_price'] ?? ($h['price'] ?? ($h['Price'] ?? 2499)));
+            $pricePerNight = (float)($h['price_per_night'] ?? ($h['min_price'] ?? ($h['price'] ?? ($h['Price'] ?? 4500))));
             $nights = max(1, round((strtotime($checkout) - strtotime($checkin)) / 86400));
 
             $formattedHotels[] = array(
                 'hotel_id'           => (string)($h['hotel_id'] ?? ($h['HotelId'] ?? ('HTL_' . rand(100, 999)))),
                 'name'               => $h['name'] ?? ($h['HotelName'] ?? 'Luxury Stay Hotel'),
                 'star_rating'        => (int)($h['stars'] ?? ($h['StarRating'] ?? 4)),
-                'guest_rating'       => (float)($h['rating'] ?? 8.4),
+                'guest_rating'       => (float)($h['rating'] ?? 4.0),
                 'review_count'       => (int)($h['reviews_count'] ?? 142),
                 'address'            => $h['address'] ?? ($city . ', ' . $countryCode),
                 'thumbnail_image'    => $h['image'] ?? ($h['HeroImage'] ?? 'https://voyogos.com/assets/images/about_bali_temple.jpg'),
+                'images'             => $h['images'] ?? array(),
+                'lat'                => $h['lat'] ?? ($h['geoCode']['lat'] ?? null),
+                'lng'                => $h['lng'] ?? ($h['geoCode']['long'] ?? null),
                 'price_per_night'    => $pricePerNight,
                 'total_price'        => $pricePerNight * $nights,
                 'nights'             => $nights,
