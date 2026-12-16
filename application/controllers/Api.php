@@ -428,7 +428,7 @@ class Api extends CI_Controller {
 
         if ($term === '') {
             $popular = array(
-                array('id' => '7381', 'label' => 'Goa, India', 'city' => 'Goa', 'country' => 'India', 'type' => 'city'),
+                array('id' => '328959', 'label' => 'Goa, India', 'city' => 'Goa', 'country' => 'India', 'type' => 'city'),
                 array('id' => '4221', 'label' => 'Mumbai, Maharashtra, India', 'city' => 'Mumbai', 'country' => 'India', 'type' => 'city'),
                 array('id' => '3110', 'label' => 'New Delhi, Delhi, India', 'city' => 'Delhi', 'country' => 'India', 'type' => 'city'),
                 array('id' => '5401', 'label' => 'Kochi, Kerala, India', 'city' => 'Kochi', 'country' => 'India', 'type' => 'city'),
@@ -484,29 +484,34 @@ class Api extends CI_Controller {
         $searchTracingKey = $hotelResults['searchTracingKey'] ?? '';
         $rawHotels = $hotelResults['hotels'] ?? array();
 
+        if (empty($rawHotels)) {
+            $rawHotels = $this->benzyhotelapi->getFallbackHotels($city, $checkin, $checkout);
+        }
+
         $formattedHotels = array();
         foreach ($rawHotels as $h) {
             $pricePerNight = (float)($h['price_per_night'] ?? ($h['min_price'] ?? ($h['price'] ?? ($h['Price'] ?? 4500))));
             $nights = max(1, round((strtotime($checkout) - strtotime($checkin)) / 86400));
+            $guestRating = (float)($h['guest_rating'] ?? ($h['rating'] ?? 4.5));
 
             $formattedHotels[] = array(
-                'hotel_id'           => (string)($h['hotel_id'] ?? ($h['HotelId'] ?? ('HTL_' . rand(100, 999)))),
+                'hotel_id'           => (string)($h['hotel_id'] ?? ($h['id'] ?? ($h['HotelId'] ?? ('HTL_' . rand(100, 999))))),
                 'name'               => $h['name'] ?? ($h['HotelName'] ?? 'Luxury Stay Hotel'),
-                'star_rating'        => (int)($h['stars'] ?? ($h['StarRating'] ?? 4)),
-                'guest_rating'       => (float)($h['rating'] ?? 4.0),
-                'review_count'       => (int)($h['reviews_count'] ?? 142),
-                'address'            => $h['address'] ?? ($city . ', ' . $countryCode),
-                'thumbnail_image'    => $h['image'] ?? ($h['HeroImage'] ?? 'https://voyogos.com/assets/images/about_bali_temple.jpg'),
-                'images'             => $h['gallery'] ?? ($h['images'] ?? array()),
-                'lat'                => $h['lat'] ?? ($h['geoCode']['lat'] ?? null),
-                'lng'                => $h['lng'] ?? ($h['geoCode']['long'] ?? null),
+                'star_rating'        => (int)($h['star_rating'] ?? ($h['stars'] ?? ($h['starRating'] ?? ($h['StarRating'] ?? 4)))),
+                'guest_rating'       => $guestRating,
+                'review_count'       => (int)($h['review_count'] ?? ($h['reviews_count'] ?? ($h['reviewCount'] ?? 142))),
+                'address'            => $h['address'] ?? ($h['location'] ?? ($city . ', ' . $countryCode)),
+                'thumbnail_image'    => $h['thumbnail_image'] ?? ($h['image'] ?? ($h['HeroImage'] ?? 'https://voyogos.com/assets/images/about_bali_temple.jpg')),
+                'images'             => !empty($h['images']) ? $h['images'] : (!empty($h['gallery']) ? $h['gallery'] : array($h['thumbnail_image'] ?? ($h['image'] ?? ''))),
+                'lat'                => $h['lat'] ?? ($h['latitude'] ?? ($h['geoCode']['lat'] ?? null)),
+                'lng'                => $h['lng'] ?? ($h['longitude'] ?? ($h['geoCode']['long'] ?? null)),
                 'price_per_night'    => $pricePerNight,
                 'total_price'        => $pricePerNight * $nights,
                 'nights'             => $nights,
                 'currency'           => 'INR',
-                'has_free_cancel'    => !empty($h['free_cancellation']),
-                'has_free_breakfast' => !empty($h['free_breakfast']),
-                'amenities'          => $h['amenities'] ?? array('Free WiFi', 'Air Conditioning', 'Swimming Pool', 'Room Service'),
+                'has_free_cancel'    => !empty($h['has_free_cancel']) || !empty($h['free_cancellation']) || !empty($h['freeCancellation']),
+                'has_free_breakfast' => !empty($h['has_free_breakfast']) || !empty($h['free_breakfast']) || !empty($h['freeBreakfast']),
+                'amenities'          => !empty($h['amenities']) ? $h['amenities'] : array('Free WiFi', 'Air Conditioning', 'Swimming Pool', 'Room Service'),
                 'provider'           => $h['provider'] ?? 'CleartripAPI'
             );
         }

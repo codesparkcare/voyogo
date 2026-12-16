@@ -46,7 +46,7 @@ class Hotels extends CI_Controller {
         $lat = $this->input->post('lat') ?: $this->input->get('lat');
         $lng = $this->input->post('lng') ?: $this->input->get('lng');
         $locationId = $this->input->post('location_id') ?: $this->input->get('location_id');
-        $countryCode = $this->input->post('country_code') ?: ($this->input->get('country_code') ?: null);
+        $countryCode = $this->input->post('country_code') ?: ($this->input->get('country_code') ?: 'IN');
 
         $geoCode = (!empty($lat) && !empty($lng)) ? array('lat' => $lat, 'long' => $lng) : null;
 
