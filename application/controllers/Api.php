@@ -428,12 +428,13 @@ class Api extends CI_Controller {
 
         if ($term === '') {
             $popular = array(
-                array('id' => '328959', 'label' => 'Goa, India', 'city' => 'Goa', 'country' => 'India', 'type' => 'city'),
-                array('id' => '4221', 'label' => 'Mumbai, Maharashtra, India', 'city' => 'Mumbai', 'country' => 'India', 'type' => 'city'),
-                array('id' => '3110', 'label' => 'New Delhi, Delhi, India', 'city' => 'Delhi', 'country' => 'India', 'type' => 'city'),
-                array('id' => '5401', 'label' => 'Kochi, Kerala, India', 'city' => 'Kochi', 'country' => 'India', 'type' => 'city'),
-                array('id' => '6192', 'label' => 'Bengaluru, Karnataka, India', 'city' => 'Bengaluru', 'country' => 'India', 'type' => 'city'),
-                array('id' => '8910', 'label' => 'Dubai, United Arab Emirates', 'city' => 'Dubai', 'country' => 'United Arab Emirates', 'type' => 'city')
+                array('id' => '328959', 'locationId' => '328959', 'label' => 'Goa, India', 'fullName' => 'Goa, India', 'name' => 'Goa', 'city' => 'Goa', 'country' => 'India', 'type' => 'city'),
+                array('id' => '247123', 'locationId' => '247123', 'label' => 'Chennai, Tamil Nadu, India', 'fullName' => 'Chennai, Tamil Nadu, India', 'name' => 'Chennai', 'city' => 'Chennai', 'country' => 'India', 'type' => 'city'),
+                array('id' => '247112', 'locationId' => '247112', 'label' => 'Mumbai, Maharashtra, India', 'fullName' => 'Mumbai, Maharashtra, India', 'name' => 'Mumbai', 'city' => 'Mumbai', 'country' => 'India', 'type' => 'city'),
+                array('id' => '247076', 'locationId' => '247076', 'label' => 'New Delhi, Delhi, India', 'fullName' => 'New Delhi, Delhi, India', 'name' => 'Delhi', 'city' => 'Delhi', 'country' => 'India', 'type' => 'city'),
+                array('id' => '329184', 'locationId' => '329184', 'label' => 'Kochi, Kerala, India', 'fullName' => 'Kochi, Kerala, India', 'name' => 'Kochi', 'city' => 'Kochi', 'country' => 'India', 'type' => 'city'),
+                array('id' => '247124', 'locationId' => '247124', 'label' => 'Bengaluru, Karnataka, India', 'fullName' => 'Bengaluru, Karnataka, India', 'name' => 'Bengaluru', 'city' => 'Bengaluru', 'country' => 'India', 'type' => 'city'),
+                array('id' => '247155', 'locationId' => '247155', 'label' => 'Dubai, United Arab Emirates', 'fullName' => 'Dubai, United Arab Emirates', 'name' => 'Dubai', 'city' => 'Dubai', 'country' => 'United Arab Emirates', 'type' => 'city')
             );
             return $this->response(true, 'Popular hotel destinations retrieved', $popular);
         }
