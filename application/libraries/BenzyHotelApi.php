@@ -307,10 +307,10 @@ class BenzyHotelApi {
             }
         }
 
-        $resLocationId  = $locationId ?: ($match['locationId'] ?? '');
-        $resCountryCode = $countryCode ?: ($match['country'] ?? '');
-        $resLat         = (!empty($geoCode['lat'])) ? (string)$geoCode['lat'] : (string)($match['lat'] ?? '');
-        $resLong        = (!empty($geoCode['long'])) ? (string)$geoCode['long'] : (string)($match['long'] ?? '');
+        $resLocationId  = (!empty($match['locationId'])) ? $match['locationId'] : ($locationId ?: '');
+        $resCountryCode = (!empty($match['country'])) ? $match['country'] : ($countryCode ?: 'IN');
+        $resLat         = (!empty($match['lat'])) ? (string)$match['lat'] : ((!empty($geoCode['lat'])) ? (string)$geoCode['lat'] : '');
+        $resLong        = (!empty($match['long'])) ? (string)$match['long'] : ((!empty($geoCode['long'])) ? (string)$geoCode['long'] : '');
 
         // Fallback to Tirunelveli / default hub if still missing
         if (empty($resLocationId))  $resLocationId = '357389';
