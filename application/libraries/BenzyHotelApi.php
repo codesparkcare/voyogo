@@ -1234,11 +1234,20 @@ class BenzyHotelApi {
                 if (isset($profile['TDS'])) {
                     $this->tdsPercentage = (float)$profile['TDS'];
                 }
-                if (!empty($profile['id'])) {
-                    $this->companyId = (string)$profile['id'];
+                $companyId = $profile['companyId']
+                    ?? $profile['CompanyId']
+                    ?? $profile['id']
+                    ?? ($profile['data']['companyId'] ?? ($profile['data']['id'] ?? null));
+                if (!empty($companyId)) {
+                    $this->companyId = (string)$companyId;
                 }
-                if (!empty($profile['code'])) {
-                    $this->credentials['AgentCode'] = (string)$profile['code'];
+
+                $agentCode = $profile['agentCode']
+                    ?? $profile['AgentCode']
+                    ?? $profile['code']
+                    ?? ($profile['data']['agentCode'] ?? ($profile['data']['code'] ?? null));
+                if (!empty($agentCode)) {
+                    $this->credentials['AgentCode'] = (string)$agentCode;
                 }
 
                 // If htdealCode from AgentProfile is empty or null, pass null as requested by Benzy team
@@ -1257,6 +1266,14 @@ class BenzyHotelApi {
 
     public function getHtDealCode() {
         return $this->resolveSegmentId();
+    }
+
+    public function getAgentCode() {
+        return $this->credentials['AgentCode'] ?? '';
+    }
+
+    public function getCompanyId() {
+        return $this->companyId ?? '1';
     }
 
     // =========================================================================
