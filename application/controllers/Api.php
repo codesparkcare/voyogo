@@ -540,14 +540,14 @@ class Api extends CI_Controller {
         $p = $this->get_payload();
 
         if (empty($hotelId)) {
-            $hotelId = $p['hotel_id'] ?? 'HTL_101';
+            $hotelId = $p['hotel_id'] ?? ($this->input->get('hotel_id') ?? 'HTL_101');
         }
 
-        $searchId         = $p['search_id'] ?? null;
-        $searchTracingKey = $p['search_tracing_key'] ?? null;
-        $city             = $p['city'] ?? 'Goa';
-        $checkin          = $p['checkin'] ?? date('Y-m-d', strtotime('+3 days'));
-        $checkout         = $p['checkout'] ?? date('Y-m-d', strtotime('+5 days'));
+        $searchId         = $p['search_id'] ?? ($this->input->get('search_id') ?? null);
+        $searchTracingKey = $p['search_tracing_key'] ?? ($this->input->get('search_tracing_key') ?? null);
+        $city             = $p['city'] ?? ($this->input->get('city') ?? 'Goa');
+        $checkin          = $p['checkin'] ?? ($this->input->get('checkin') ?? date('Y-m-d', strtotime('+3 days')));
+        $checkout         = $p['checkout'] ?? ($this->input->get('checkout') ?? date('Y-m-d', strtotime('+5 days')));
 
         $hotel = $this->benzyhotelapi->getHotelDetails($hotelId, $searchId, $city, $checkin, $checkout, $searchTracingKey);
 
