@@ -99,10 +99,24 @@
                         <option value="en-uk">UK (GBP £)</option>
                     </select>
                 </div>
+                <?php
+                    $show_voyogo_business = true;
+                    if (function_exists('get_instance')) {
+                        $CI_hdr =& get_instance();
+                        if (isset($CI_hdr->db) && $CI_hdr->db->table_exists('site_settings')) {
+                            $vb_row = $CI_hdr->db->get_where('site_settings', ['setting_key' => 'show_voyogo_business'])->row_array();
+                            if ($vb_row && isset($vb_row['setting_value'])) {
+                                $show_voyogo_business = ($vb_row['setting_value'] === '1');
+                            }
+                        }
+                    }
+                ?>
+                <?php if ($show_voyogo_business): ?>
                 <div class="top-strip-item desktop-only-business">
                     <a href="<?php echo function_exists('site_url') ? site_url('franchise/login') : '/index.php/franchise/login'; ?>"
                         style="color: #cbd5e1;"><i class="fa-solid fa-briefcase"></i> Voyogo Business</a>
                 </div>
+                <?php endif; ?>
             </div>
         </div>
     </div>
@@ -333,12 +347,14 @@
                     <span class="drawer-link-text">Franchise Partner</span>
                     <i class="fa-solid fa-chevron-right drawer-chevron"></i>
                 </a>
+                <?php if (!empty($show_voyogo_business)): ?>
                 <a href="<?php echo function_exists('site_url') ? site_url('franchise/login') : '/index.php/franchise/login'; ?>"
                     class="drawer-nav-link">
                     <span class="drawer-link-icon"><i class="fa-solid fa-briefcase"></i></span>
                     <span class="drawer-link-text">Voyogo Business</span>
                     <i class="fa-solid fa-chevron-right drawer-chevron"></i>
                 </a>
+                <?php endif; ?>
             </nav>
 
             <div class="drawer-section-heading">24x7 Customer Support</div>

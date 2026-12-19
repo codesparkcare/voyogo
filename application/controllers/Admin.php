@@ -36,12 +36,45 @@ class Admin extends CI_Controller {
         $data['stats'] = $this->Admin_model->get_dashboard_stats();
         $data['recent_flights'] = $this->Booking_model->get_all_flight_bookings(5);
         $data['recent_hotels']  = $this->Booking_model->get_all_hotel_bookings(5);
+        $data['show_voyogo_business'] = $this->_get_site_setting('show_voyogo_business', '1') === '1';
         $data['active_menu'] = 'dashboard';
 
         $this->load->view('admin/layout/header', $data);
         $this->load->view('admin/layout/sidebar', $data);
         $this->load->view('admin/dashboard', $data);
         $this->load->view('admin/layout/footer', $data);
+    }
+
+    private function _ensure_site_settings_table()
+    {
+        if (!$this->db->table_exists('site_settings')) {
+            $this->db->query("CREATE TABLE IF NOT EXISTS `site_settings` (
+                `setting_key` VARCHAR(100) NOT NULL PRIMARY KEY,
+                `setting_value` TEXT NULL
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        }
+    }
+
+    private function _get_site_setting($key, $default = '1')
+    {
+        $this->_ensure_site_settings_table();
+        $row = $this->db->get_where('site_settings', ['setting_key' => $key])->row_array();
+        return ($row && isset($row['setting_value'])) ? (string)$row['setting_value'] : $default;
+    }
+
+    public function toggle_voyogo_business()
+    {
+        $this->_check_login(true);
+        $this->_ensure_site_settings_table();
+        $enabled = $this->input->post('enabled') === '1' ? '1' : '0';
+        $exists = $this->db->get_where('site_settings', ['setting_key' => 'show_voyogo_business'])->row_array();
+        if ($exists) {
+            $this->db->where('setting_key', 'show_voyogo_business')->update('site_settings', ['setting_value' => $enabled]);
+        } else {
+            $this->db->insert('site_settings', ['setting_key' => 'show_voyogo_business', 'setting_value' => $enabled]);
+        }
+        $this->session->set_flashdata('success', 'Voyogo Business button ' . ($enabled === '1' ? 'enabled' : 'disabled') . '.');
+        redirect('admin');
     }
 
     /**

@@ -13,7 +13,13 @@
             <h3 class="fw-bold text-dark mb-1">Super Admin Dashboard</h3>
             <p class="text-muted small mb-0">Overview of flight tickets, hotel reservations, revenue, and system status</p>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 align-items-center">
+            <form action="<?php echo site_url('admin/toggle_voyogo_business'); ?>" method="POST" class="d-inline">
+                <input type="hidden" name="enabled" value="<?php echo !empty($show_voyogo_business) ? '0' : '1'; ?>">
+                <button type="submit" class="btn btn-sm <?php echo !empty($show_voyogo_business) ? 'btn-success' : 'btn-outline-secondary'; ?>">
+                    <i class="fa-solid fa-briefcase me-1"></i> Voyogo Business: <?php echo !empty($show_voyogo_business) ? 'Enabled' : 'Disabled'; ?>
+                </button>
+            </form>
             <a href="<?php echo site_url('admin/flight_bookings'); ?>" class="btn btn-primary btn-sm"><i class="fa-solid fa-plane me-1"></i> Manage Flights</a>
             <a href="<?php echo site_url('admin/hotel_bookings'); ?>" class="btn btn-danger btn-sm"><i class="fa-solid fa-hotel me-1"></i> Manage Hotels</a>
         </div>
