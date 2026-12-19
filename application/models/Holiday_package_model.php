@@ -40,6 +40,8 @@ class Holiday_package_model extends CI_Model {
 
         $extra_cols = [
             'departure_date' => "VARCHAR(100) DEFAULT '15 May 2026'",
+            'departure_date_2' => "VARCHAR(100) NULL DEFAULT NULL",
+            'departure_date_3' => "VARCHAR(100) NULL DEFAULT NULL",
             'tax_note' => "VARCHAR(150) DEFAULT 'Includes GST 5% & TCS 2%'",
             'payment_policy' => "TEXT NULL",
             'cancellation_policy' => "TEXT NULL",

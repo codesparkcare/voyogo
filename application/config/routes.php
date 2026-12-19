@@ -220,6 +220,7 @@ $route['franchise/group-tours']                   = 'Franchise/group_tours';
 $route['franchise/group_tours']                   = 'Franchise/group_tours';
 $route['franchise/group-tours-list']              = 'Franchise/group_tours';
 $route['franchise/group-tour-list']               = 'Franchise/group_tours';
+$route['franchise/download-tour-pdf/(:num)']      = 'Franchise/download_tour_pdf/$1';
 
 /* ==========================================================================
    Customer Portal (User Profile & Phone OTP Auth)

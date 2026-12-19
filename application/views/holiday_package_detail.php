@@ -13,6 +13,13 @@ if (!is_array($itineraryList)) {
 }
 
 $departureDate = !empty($pkg->departure_date) ? $pkg->departure_date : '15 May 2026';
+$departureDates = [$departureDate];
+if (!empty($pkg->departure_date_2) && trim($pkg->departure_date_2) !== '') {
+    $departureDates[] = trim($pkg->departure_date_2);
+}
+if (!empty($pkg->departure_date_3) && trim($pkg->departure_date_3) !== '') {
+    $departureDates[] = trim($pkg->departure_date_3);
+}
 $taxNote = !empty($pkg->tax_note) ? $pkg->tax_note : 'Includes GST 5% & TCS 2%';
 
 $defaultPaymentPolicy = "Booking Advance: 30% of the tour cost per person must be paid at the time of booking and before initiating the visa application process.\nBalance Payment: The remaining tour cost must be paid in full at least 30 days before the departure date.\nFor bookings made within 30 days of departure, the full tour cost must be paid at the time of confirmation.\nA booking will be confirmed only after receipt of the required advance payment.";
@@ -58,7 +65,8 @@ if (!is_array($faqsList) || empty($faqsList)) {
   .tp-dest-box { background: #fff5f5; border: 1px solid #fecaca; border-radius: 10px; padding: 12px 14px; font-size: 13.5px; color: #1e293b; font-weight: 500; margin-bottom: 18px; display: flex; align-items: flex-start; gap: 8px; }
   .tp-dest-box i { color: #dc2626; margin-top: 3px; }
   .tp-dep-label { font-size: 11px; font-weight: 700; color: #dc2626; text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px; }
-  .tp-dep-box { border: 1px solid #fecaca; background: #fffafa; border-radius: 12px; padding: 14px 16px; display: inline-block; min-width: 190px; margin-bottom: 20px; }
+  .tp-dep-grid { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .tp-dep-box { border: 1px solid #fecaca; background: #fffafa; border-radius: 12px; padding: 14px 16px; display: inline-block; min-width: 190px; }
   .tp-dep-date { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: #0f172a; margin-bottom: 8px; }
   .tp-dep-date i { color: #dc2626; }
   .tp-dep-per { font-size: 11.5px; color: #64748b; }
@@ -73,6 +81,29 @@ if (!is_array($faqsList) || empty($faqsList)) {
   .tp-tab-btn.active, .tp-tab-btn:hover { color: #dc2626; border-bottom-color: #dc2626; }
 
   /* Sections */
+  .tp-main-layout { display: grid; grid-template-columns: 1fr 340px; gap: 24px; align-items: start; }
+  @media (max-width: 992px) { .tp-main-layout { grid-template-columns: 1fr; } }
+  .tp-sidebar-enquire { background: #fdf7f5; border-radius: 14px; padding: 18px 16px; margin-bottom: 22px; border: 1px solid #f5e6e2; }
+  .tp-sidebar-enquire-title { text-align: center; font-size: 20px; font-weight: 800; color: #0f172a; margin: 0 0 14px; }
+  .tp-sidebar-form-box { background: #fff; border-radius: 12px; padding: 18px 16px; box-shadow: 0 2px 10px rgba(15,23,42,0.04); }
+  .tp-fgroup { margin-bottom: 12px; }
+  .tp-flabel { display: block; font-size: 12.5px; font-weight: 700; color: #1e293b; margin-bottom: 5px; }
+  .tp-flabel span { color: #dc2626; }
+  .tp-finput { width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; color: #0f172a; background: #fff; box-sizing: border-box; }
+  .tp-finput[readonly] { background: #e2e8f0; color: #475569; }
+  .tp-fcheck { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: #475569; margin: 12px 0 14px; line-height: 1.4; }
+  .tp-fcheck a { color: #b91c1c; text-decoration: underline; }
+  .tp-fsubmit { width: 100%; background: #b91c1c; color: #fff; border: none; border-radius: 8px; padding: 12px 16px; font-size: 14.5px; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+  .tp-fsubmit:hover { background: #991b1b; }
+  .tp-popular-card { background: #fff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 2px 10px rgba(15,23,42,0.04); }
+  .tp-popular-head { background: #2b2b2b; color: #fff; text-align: center; padding: 12px 16px; font-size: 17px; font-weight: 700; }
+  .tp-popular-list { padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+  .tp-popular-item { display: flex; gap: 12px; align-items: center; text-decoration: none; color: inherit; }
+  .tp-popular-item:hover .tp-popular-title { color: #b91c1c; }
+  .tp-popular-thumb { width: 78px; height: 58px; border-radius: 6px; object-fit: cover; flex-shrink: 0; background: #f1f5f9; }
+  .tp-popular-title { font-size: 13.5px; font-weight: 700; color: #0f172a; line-height: 1.3; margin-bottom: 4px; }
+  .tp-popular-price { font-size: 13px; font-weight: 700; color: #b91c1c; }
+  .tp-popular-price span { font-size: 11.5px; font-weight: 400; color: #64748b; }
   .tp-section { margin-bottom: 26px; }
   .tp-sec-heading { font-size: 22px; font-weight: 800; color: #0f172a; margin: 0 0 16px; padding-left: 12px; border-left: 4px solid #dc2626; }
   .tp-card { background: #fff; border-radius: 14px; padding: 22px; box-shadow: 0 2px 12px rgba(15,23,42,0.05); border: 1px solid #e2e8f0; margin-bottom: 16px; }
@@ -147,14 +178,18 @@ if (!is_array($faqsList) || empty($faqsList)) {
           </div>
 
           <div class="tp-dep-label">UPCOMING DEPARTURE DATES</div>
-          <div class="tp-dep-box">
-            <div class="tp-dep-date">
-              <i class="fa-regular fa-calendar"></i>
-              <span><?php echo htmlspecialchars($departureDate); ?></span>
+          <div class="tp-dep-grid">
+            <?php foreach ($departureDates as $depDate): ?>
+            <div class="tp-dep-box">
+              <div class="tp-dep-date">
+                <i class="fa-regular fa-calendar"></i>
+                <span><?php echo htmlspecialchars($depDate); ?></span>
+              </div>
+              <div class="tp-dep-per">Per Person</div>
+              <div class="tp-dep-price"><?php echo htmlspecialchars($pkg->price); ?></div>
+              <div class="tp-dep-tax"><?php echo htmlspecialchars($taxNote); ?></div>
             </div>
-            <div class="tp-dep-per">Per Person</div>
-            <div class="tp-dep-price"><?php echo htmlspecialchars($pkg->price); ?></div>
-            <div class="tp-dep-tax"><?php echo htmlspecialchars($taxNote); ?></div>
+            <?php endforeach; ?>
           </div>
         </div>
 
@@ -163,6 +198,9 @@ if (!is_array($faqsList) || empty($faqsList)) {
         </button>
       </div>
     </div>
+
+    <div class="tp-main-layout">
+      <div class="tp-main-left">
 
     <!-- Tabs Navigation -->
     <div class="tp-tabs-bar">
@@ -187,7 +225,10 @@ if (!is_array($faqsList) || empty($faqsList)) {
             </button>
             <div class="tp-day-body">
               <p style="margin:0;"><?php echo nl2br(htmlspecialchars($day['description'] ?? '')); ?></p>
-              <div class="tp-meal-tag"><i class="fa-solid fa-utensils"></i> Breakfast &amp; Sightseeing</div>
+              <?php $dayMeal = isset($day['meal']) ? trim((string)$day['meal']) : 'Breakfast & Sightseeing'; ?>
+              <?php if ($dayMeal !== ''): ?>
+                <div class="tp-meal-tag"><i class="fa-solid fa-utensils"></i> <?php echo htmlspecialchars($dayMeal); ?></div>
+              <?php endif; ?>
             </div>
           </div>
         <?php endforeach; ?>
@@ -197,7 +238,7 @@ if (!is_array($faqsList) || empty($faqsList)) {
     </div>
 
     <!-- 2. Description & Highlights -->
-    <div class="tp-section tp-tab-panel" id="sec-description" style="display:none;">
+    <div class="tp-section tp-tab-panel" id="sec-description" style="display:block;">
       <h2 class="tp-sec-heading">Description</h2>
       <div class="tp-card">
         <?php if (!empty($pkg->overview)): ?>
@@ -217,7 +258,7 @@ if (!is_array($faqsList) || empty($faqsList)) {
     </div>
 
     <!-- 3. Inclusions & Exclusions -->
-    <div class="tp-section tp-tab-panel" id="sec-inclusions" style="display:none;">
+    <div class="tp-section tp-tab-panel" id="sec-inclusions" style="display:block;">
       <h2 class="tp-sec-heading">Inclusions &amp; Exclusions</h2>
       <div class="tp-card">
         <div class="tp-inc-exc-grid">
@@ -246,7 +287,7 @@ if (!is_array($faqsList) || empty($faqsList)) {
     </div>
 
     <!-- 4. Payment & Cancellation Policy -->
-    <div class="tp-section tp-tab-panel" id="sec-policy" style="display:none;">
+    <div class="tp-section tp-tab-panel" id="sec-policy" style="display:block;">
       <h2 class="tp-sec-heading">Payment &amp; Cancellation Policy</h2>
 
       <div class="tp-acc-card open">
@@ -292,6 +333,120 @@ if (!is_array($faqsList) || empty($faqsList)) {
       </div>
     </div>
 
+      </div><!-- /.tp-main-left -->
+
+      <aside class="tp-main-right">
+        <!-- Enquire Now Sidebar Form -->
+        <div class="tp-sidebar-enquire">
+          <h3 class="tp-sidebar-enquire-title">Enquire Now</h3>
+          <div class="tp-sidebar-form-box">
+            <form action="<?php echo site_url('welcome/submit_holiday'); ?>" method="POST">
+              <input type="hidden" name="package_title" value="<?php echo htmlspecialchars($pkg->title); ?>">
+              <div class="tp-fgroup">
+                <label class="tp-flabel">Full Name <span>*</span></label>
+                <input type="text" name="name" required placeholder="Enter your full name" class="tp-finput">
+              </div>
+              <div class="tp-fgroup">
+                <label class="tp-flabel">Email Address</label>
+                <input type="email" name="email" placeholder="Enter your email address" class="tp-finput">
+              </div>
+              <div class="tp-fgroup">
+                <label class="tp-flabel">Phone Number <span>*</span></label>
+                <input type="tel" name="phone" required placeholder="Enter your phone number" class="tp-finput">
+              </div>
+              <div class="tp-fgroup">
+                <label class="tp-flabel">Number of persons <span>*</span></label>
+                <select name="persons" required class="tp-finput">
+                  <option value="">Enter No Of Persons</option>
+                  <option value="1">1 Person</option>
+                  <option value="2">2 Persons</option>
+                  <option value="3">3 Persons</option>
+                  <option value="4">4 Persons</option>
+                  <option value="5+">5+ Persons</option>
+                </select>
+              </div>
+              <div class="tp-fgroup">
+                <label class="tp-flabel">Select State <span>*</span></label>
+                <select name="state" required class="tp-finput">
+                  <option value="">Select Your State</option>
+                  <option value="Tamil Nadu">Tamil Nadu</option>
+                  <option value="Karnataka">Karnataka</option>
+                  <option value="Kerala">Kerala</option>
+                  <option value="Maharashtra">Maharashtra</option>
+                  <option value="Delhi">Delhi</option>
+                  <option value="Telangana">Telangana</option>
+                  <option value="Andhra Pradesh">Andhra Pradesh</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div class="tp-fgroup">
+                <label class="tp-flabel">Month of travel <span>*</span></label>
+                <select name="travel_month" required class="tp-finput">
+                  <option value="">Select Month of Travel</option>
+                  <option value="January">January</option>
+                  <option value="February">February</option>
+                  <option value="March">March</option>
+                  <option value="April">April</option>
+                  <option value="May">May</option>
+                  <option value="June">June</option>
+                  <option value="July">July</option>
+                  <option value="August">August</option>
+                  <option value="September">September</option>
+                  <option value="October">October</option>
+                  <option value="November">November</option>
+                  <option value="December">December</option>
+                </select>
+              </div>
+              <div class="tp-fgroup">
+                <label class="tp-flabel">Interested Destination</label>
+                <input type="text" name="destination" value="<?php echo htmlspecialchars($pkg->title); ?>" readonly class="tp-finput">
+              </div>
+              <div class="tp-fgroup">
+                <label class="tp-flabel">Write Your Message</label>
+                <textarea name="message" rows="3" placeholder="Write your enquiry" class="tp-finput"></textarea>
+              </div>
+              <label class="tp-fcheck">
+                <input type="checkbox" required style="margin-top:2px;">
+                <span>I agree to the <a href="<?php echo site_url('privacy-policy'); ?>" target="_blank">Privacy Policy</a> and <a href="<?php echo site_url('terms-and-conditions'); ?>" target="_blank">Terms &amp; Conditions</a>.</span>
+              </label>
+              <button type="submit" class="tp-fsubmit">Submit Now</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Popular Package -->
+        <?php
+          $popularList = [];
+          if (!empty($related_packages)) {
+              foreach ($related_packages as $rp) {
+                  if ((int)$rp->id === (int)$pkg->id) continue;
+                  $popularList[] = $rp;
+                  if (count($popularList) >= 4) break;
+              }
+          }
+        ?>
+        <?php if (!empty($popularList)): ?>
+        <div class="tp-popular-card">
+          <div class="tp-popular-head">Popular Package</div>
+          <div class="tp-popular-list">
+            <?php foreach ($popularList as $rp): ?>
+              <?php
+                $rpImg = !empty($rp->image) ? (strpos($rp->image, 'http') === 0 ? $rp->image : base_url($rp->image)) : base_url('assets/images/placeholder.jpg');
+              ?>
+              <a href="<?php echo site_url('holidays/package/' . $rp->slug); ?>" class="tp-popular-item">
+                <img src="<?php echo htmlspecialchars($rpImg); ?>" alt="<?php echo htmlspecialchars($rp->title); ?>" class="tp-popular-thumb">
+                <div>
+                  <div class="tp-popular-title"><?php echo htmlspecialchars($rp->title); ?></div>
+                  <div class="tp-popular-price"><?php echo htmlspecialchars($rp->price); ?> <span>/Starting From</span></div>
+                </div>
+              </a>
+            <?php endforeach; ?>
+          </div>
+        </div>
+        <?php endif; ?>
+      </aside>
+    </div><!-- /.tp-main-layout -->
+
   </div>
 </div>
 
@@ -329,10 +484,9 @@ if (!is_array($faqsList) || empty($faqsList)) {
 function switchDetailTab(id, btn) {
   document.querySelectorAll('.tp-tab-btn').forEach(function(b) { b.classList.remove('active'); });
   if (btn) btn.classList.add('active');
-  document.querySelectorAll('.tp-tab-panel').forEach(function(p) { p.style.display = 'none'; });
   var el = document.getElementById(id);
   if (el) {
-    el.style.display = 'block';
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 }
 </script>

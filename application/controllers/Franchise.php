@@ -3655,4 +3655,36 @@ class Franchise extends CI_Controller {
         $this->load->view('franchise/group_tours', $data);
         $this->load->view('franchise/layout/footer');
     }
+
+    public function download_tour_pdf($id = 0) {
+        $id = (int)$id;
+        if ($id <= 0) {
+            show_404();
+            return;
+        }
+        $tour = $this->db->get_where('franchise_group_tours', ['id' => $id])->row_array();
+        if (!$tour || empty(trim((string)$tour['pdf_url']))) {
+            show_404();
+            return;
+        }
+        $pdfUrl = trim((string)$tour['pdf_url']);
+        if (preg_match('#^https?://#i', $pdfUrl)) {
+            if (preg_match('#drive\.google\.com/file/d/([^/]+)#i', $pdfUrl, $m) || preg_match('#drive\.google\.com/open\?id=([^&]+)#i', $pdfUrl, $m)) {
+                $pdfUrl = 'https://drive.google.com/uc?export=download&id=' . $m[1];
+            }
+            redirect($pdfUrl);
+            return;
+        }
+        $filePath = FCPATH . ltrim($pdfUrl, '/');
+        if (!file_exists($filePath)) {
+            show_404();
+            return;
+        }
+        $filename = basename($filePath);
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Content-Length: ' . filesize($filePath));
+        readfile($filePath);
+        exit;
+    }
 }

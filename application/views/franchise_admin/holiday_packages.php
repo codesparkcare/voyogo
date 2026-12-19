@@ -183,6 +183,17 @@
                 </div>
             </div>
 
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px;">
+                <div>
+                    <label style="display:block; font-size:12.5px; font-weight:600; color:#334155; margin-bottom:5px;">Upcoming Departure Date 2 <span style="font-weight:400; color:#94a3b8;">(Optional)</span></label>
+                    <input type="text" name="departure_date_2" id="pkg_departure_date_2" placeholder="e.g. 25 May 2027" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:13.5px;">
+                </div>
+                <div>
+                    <label style="display:block; font-size:12.5px; font-weight:600; color:#334155; margin-bottom:5px;">Upcoming Departure Date 3 <span style="font-weight:400; color:#94a3b8;">(Optional)</span></label>
+                    <input type="text" name="departure_date_3" id="pkg_departure_date_3" placeholder="e.g. 10 June 2027" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:13.5px;">
+                </div>
+            </div>
+
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px;">
                 <div>
                     <label style="display:block; font-size:12.5px; font-weight:600; color:#334155; margin-bottom:5px;">Payment Policy</label>
@@ -218,6 +229,7 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                     <label style="font-size:13.5px; font-weight:700; color:#0f172a; margin:0;">Day-by-Day Itinerary</label>
                     <button type="button" onclick="addItineraryRow()" class="btn btn-secondary btn-sm" style="font-size:12px; padding:5px 10px;">+ Add Day</button>
+                </div>
                 <div id="itineraryRows" style="display:flex; flex-direction:column; gap:8px;"></div>
             </div>
             </div>
@@ -271,6 +283,8 @@ function openPkgModal() {
     document.getElementById('pkg_inclusions').value = '';
     document.getElementById('pkg_exclusions').value = '';
     document.getElementById('pkg_departure_date').value = '15 May 2026';
+    document.getElementById('pkg_departure_date_2').value = '';
+    document.getElementById('pkg_departure_date_3').value = '';
     document.getElementById('pkg_tax_note').value = 'Includes GST 5% & TCS 2%';
     document.getElementById('pkg_payment_policy').value = '';
     document.getElementById('pkg_cancellation_policy').value = '';
@@ -298,6 +312,8 @@ function editPkg(pkg) {
     document.getElementById('pkg_inclusions').value = pkg.inclusions || '';
     document.getElementById('pkg_exclusions').value = pkg.exclusions || '';
     document.getElementById('pkg_departure_date').value = pkg.departure_date || '15 May 2026';
+    document.getElementById('pkg_departure_date_2').value = pkg.departure_date_2 || '';
+    document.getElementById('pkg_departure_date_3').value = pkg.departure_date_3 || '';
     document.getElementById('pkg_tax_note').value = pkg.tax_note || 'Includes GST 5% & TCS 2%';
     document.getElementById('pkg_payment_policy').value = pkg.payment_policy || '';
     document.getElementById('pkg_cancellation_policy').value = pkg.cancellation_policy || '';
@@ -320,10 +336,10 @@ function editPkg(pkg) {
     }
     if (days.length > 0) {
         days.forEach(function(d) {
-            addItineraryRow(d.day || '', d.title || '', d.description || '');
+            addItineraryRow(d.day || '', d.title || '', d.description || '', d.meal !== undefined ? d.meal : 'Breakfast & Sightseeing');
         });
     } else {
-        addItineraryRow('Day 1', '', '');
+        addItineraryRow('Day 1', '', '', 'Breakfast & Sightseeing');
     }
     document.getElementById('pkgModal').style.display = 'block';
 }
@@ -332,16 +348,21 @@ function closePkgModal() {
     document.getElementById('pkgModal').style.display = 'none';
 }
 
-function addItineraryRow(dayVal, titleVal, descVal) {
+function addItineraryRow(dayVal, titleVal, descVal, mealVal) {
     var container = document.getElementById('itineraryRows');
     var idx = container.children.length + 1;
     var row = document.createElement('div');
-    row.style.cssText = 'display:grid; grid-template-columns:100px 1fr 1.5fr 34px; gap:8px; align-items:start; background:#f8fafc; padding:8px; border-radius:8px; border:1px solid #e2e8f0;';
+    row.style.cssText = 'display:flex; flex-direction:column; gap:8px; background:#f8fafc; padding:10px; border-radius:8px; border:1px solid #e2e8f0;';
+    var mealText = (mealVal !== undefined && mealVal !== null) ? mealVal : 'Breakfast & Sightseeing';
     row.innerHTML =
-        '<input type="text" name="day_label[]" value="' + escapeAttr(dayVal || ('Day ' + idx)) + '" placeholder="Day ' + idx + '" style="padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:12.5px;">' +
-        '<input type="text" name="day_title[]" value="' + escapeAttr(titleVal || '') + '" placeholder="Day title" style="padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:12.5px;">' +
-        '<input type="text" name="day_desc[]" value="' + escapeAttr(descVal || '') + '" placeholder="Day description" style="padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:12.5px;">' +
-        '<button type="button" onclick="this.parentElement.remove()" style="background:#fee2e2; color:#dc2626; border:none; border-radius:6px; height:32px; cursor:pointer; font-weight:700;">&times;</button>';
+        '<div style="display:grid; grid-template-columns:100px 1fr 1fr 34px; gap:8px; align-items:center;">' +
+            '<input type="text" name="day_label[]" value="' + escapeAttr(dayVal || ('Day ' + idx)) + '" placeholder="Day ' + idx + '" style="padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:12.5px;">' +
+            '<input type="text" name="day_title[]" value="' + escapeAttr(titleVal || '') + '" placeholder="Day title" style="padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:12.5px;">' +
+            '<input type="text" name="day_meal[]" value="' + escapeAttr(mealText) + '" placeholder="e.g. Breakfast & Sightseeing" style="padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font-size:12.5px;">' +
+            '<button type="button" onclick="this.closest(\'div\').parentElement.remove()" style="background:#fee2e2; color:#dc2626; border:none; border-radius:6px; height:32px; cursor:pointer; font-weight:700;">&times;</button>' +
+        '</div>' +
+        '<textarea name="day_desc[]" rows="3" placeholder="Day description (press Enter for new paragraphs)" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:6px; font-size:12.5px; resize:vertical; box-sizing:border-box;"></textarea>';
+    row.querySelector('textarea').value = descVal || '';
     container.appendChild(row);
 }
 

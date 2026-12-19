@@ -672,6 +672,8 @@ class Franchise_admin extends CI_Controller {
         $sort_order = (int)$this->input->post('sort_order');
         $status = $this->input->post('status') !== null ? (int)$this->input->post('status') : 1;
         $departure_date = trim((string)$this->input->post('departure_date')) ?: '15 May 2026';
+        $departure_date_2 = trim((string)$this->input->post('departure_date_2'));
+        $departure_date_3 = trim((string)$this->input->post('departure_date_3'));
         $tax_note = trim((string)$this->input->post('tax_note')) ?: 'Includes GST 5% & TCS 2%';
         $payment_policy = trim((string)$this->input->post('payment_policy'));
         $cancellation_policy = trim((string)$this->input->post('cancellation_policy'));
@@ -722,12 +724,14 @@ class Franchise_admin extends CI_Controller {
 
         $day_labels = $this->input->post('day_label');
         $day_titles = $this->input->post('day_title');
+        $day_meals = $this->input->post('day_meal');
         $day_descs = $this->input->post('day_desc');
         $itinerary = [];
         if (is_array($day_titles)) {
             foreach ($day_titles as $idx => $dt) {
                 $dt = trim((string)$dt);
                 $dd = isset($day_descs[$idx]) ? trim((string)$day_descs[$idx]) : '';
+                $dm = isset($day_meals[$idx]) ? trim((string)$day_meals[$idx]) : 'Breakfast & Sightseeing';
                 $dl = isset($day_labels[$idx]) && trim((string)$day_labels[$idx]) !== ''
                     ? trim((string)$day_labels[$idx])
                     : ('Day ' . ($idx + 1));
@@ -735,6 +739,7 @@ class Franchise_admin extends CI_Controller {
                     $itinerary[] = [
                         'day' => $dl,
                         'title' => $dt,
+                        'meal' => $dm,
                         'description' => $dd,
                     ];
                 }
@@ -759,6 +764,8 @@ class Franchise_admin extends CI_Controller {
             'sort_order' => $sort_order,
             'status' => $status,
             'departure_date' => $departure_date,
+            'departure_date_2' => $departure_date_2 !== '' ? $departure_date_2 : null,
+            'departure_date_3' => $departure_date_3 !== '' ? $departure_date_3 : null,
             'tax_note' => $tax_note,
             'payment_policy' => $payment_policy,
             'cancellation_policy' => $cancellation_policy,

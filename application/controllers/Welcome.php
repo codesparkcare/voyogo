@@ -2461,12 +2461,12 @@ class Welcome extends CI_Controller {
         }
 
         $destination  = trim((string)$this->input->post('destination')) ?: 'Custom Holiday';
-        $user_location = trim((string)($this->input->post('your_location') ?: $this->input->post('user_location') ?: $this->input->post('location')));
-        $travel_date  = trim((string)$this->input->post('travel_date'));
-        $people_count = trim((string)$this->input->post('passengers')) ?: '2 People (Couple)';
-        $package_name = trim((string)$this->input->post('package_name')) ?: trim((string)$this->input->post('message'));
+        $user_location = trim((string)($this->input->post('your_location') ?: $this->input->post('user_location') ?: $this->input->post('location') ?: $this->input->post('state')));
+        $travel_date  = trim((string)($this->input->post('travel_date') ?: $this->input->post('travel_month')));
+        $people_count = trim((string)($this->input->post('passengers') ?: $this->input->post('persons'))) ?: '2 People (Couple)';
+        $package_name = trim((string)($this->input->post('package_name') ?: $this->input->post('package_title'))) ?: trim((string)$this->input->post('message'));
         $budget_range = trim((string)$this->input->post('budget_range'));
-        $special_req  = trim((string)$this->input->post('special_requests'));
+        $special_req  = trim((string)($this->input->post('special_requests') ?: $this->input->post('message')));
 
         $data = array(
             'name'             => $name,
