@@ -49,6 +49,9 @@ class Api extends CI_Controller {
      * Returns public feature flags for the Flutter mobile app.
      */
     public function app_settings() {
+        $this->output->set_header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        $this->output->set_header('Pragma: no-cache');
+        $this->output->set_header('Expires: 0');
         $this->load->database();
         $show_voyogo_business_flutter = true;
         if ($this->db->table_exists('site_settings')) {
