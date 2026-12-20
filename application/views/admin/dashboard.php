@@ -20,6 +20,12 @@
                     <i class="fa-solid fa-briefcase me-1"></i> Voyogo Business: <?php echo !empty($show_voyogo_business) ? 'Enabled' : 'Disabled'; ?>
                 </button>
             </form>
+            <form action="<?php echo site_url('admin/toggle_voyogo_business_flutter'); ?>" method="POST" class="d-inline">
+                <input type="hidden" name="enabled" value="<?php echo !empty($show_voyogo_business_flutter) ? '0' : '1'; ?>">
+                <button type="submit" class="btn btn-sm <?php echo !empty($show_voyogo_business_flutter) ? 'btn-success' : 'btn-outline-secondary'; ?>">
+                    <i class="fa-solid fa-mobile-screen-button me-1"></i> Flutter Voyogo Business: <?php echo !empty($show_voyogo_business_flutter) ? 'Enabled' : 'Disabled'; ?>
+                </button>
+            </form>
             <a href="<?php echo site_url('admin/flight_bookings'); ?>" class="btn btn-primary btn-sm"><i class="fa-solid fa-plane me-1"></i> Manage Flights</a>
             <a href="<?php echo site_url('admin/hotel_bookings'); ?>" class="btn btn-danger btn-sm"><i class="fa-solid fa-hotel me-1"></i> Manage Hotels</a>
         </div>

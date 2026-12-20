@@ -37,6 +37,7 @@ class Admin extends CI_Controller {
         $data['recent_flights'] = $this->Booking_model->get_all_flight_bookings(5);
         $data['recent_hotels']  = $this->Booking_model->get_all_hotel_bookings(5);
         $data['show_voyogo_business'] = $this->_get_site_setting('show_voyogo_business', '1') === '1';
+        $data['show_voyogo_business_flutter'] = $this->_get_site_setting('show_voyogo_business_flutter', '1') === '1';
         $data['active_menu'] = 'dashboard';
 
         $this->load->view('admin/layout/header', $data);
@@ -62,19 +63,34 @@ class Admin extends CI_Controller {
         return ($row && isset($row['setting_value'])) ? (string)$row['setting_value'] : $default;
     }
 
-    public function toggle_voyogo_business()
+    private function _toggle_site_setting($key, $label)
     {
         $this->_check_login(true);
+        $this->_ensure_site_setting_table_and_save($key, $label);
+    }
+
+    private function _ensure_site_setting_table_and_save($key, $label)
+    {
         $this->_ensure_site_settings_table();
         $enabled = $this->input->post('enabled') === '1' ? '1' : '0';
-        $exists = $this->db->get_where('site_settings', ['setting_key' => 'show_voyogo_business'])->row_array();
+        $exists = $this->db->get_where('site_settings', ['setting_key' => $key])->row_array();
         if ($exists) {
-            $this->db->where('setting_key', 'show_voyogo_business')->update('site_settings', ['setting_value' => $enabled]);
+            $this->db->where('setting_key', $key)->update('site_settings', ['setting_value' => $enabled]);
         } else {
-            $this->db->insert('site_settings', ['setting_key' => 'show_voyogo_business', 'setting_value' => $enabled]);
+            $this->db->insert('site_settings', ['setting_key' => $key, 'setting_value' => $enabled]);
         }
-        $this->session->set_flashdata('success', 'Voyogo Business button ' . ($enabled === '1' ? 'enabled' : 'disabled') . '.');
+        $this->session->set_flashdata('success', $label . ' ' . ($enabled === '1' ? 'enabled' : 'disabled') . '.');
         redirect('admin');
+    }
+
+    public function toggle_voyogo_business()
+    {
+        $this->_toggle_site_setting('show_voyogo_business', 'Voyogo Business button');
+    }
+
+    public function toggle_voyogo_business_flutter()
+    {
+        $this->_toggle_site_setting('show_voyogo_business_flutter', 'Flutter Voyogo Business button');
     }
 
     /**

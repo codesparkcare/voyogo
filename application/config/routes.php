@@ -36,6 +36,7 @@ $route['api/hotel/book']                = 'api/hotel_book';
 $route['api/hotel/voucher/(:any)']      = 'api/hotel_voucher/$1';
 
 $route['api/user/bookings']             = 'api/my_bookings';
+$route['api/app-settings']              = 'api/app_settings';
 
 /* Razorpay Standard Web Checkout API Routes */
 $route['api/create-order']   = 'payment/create_order';

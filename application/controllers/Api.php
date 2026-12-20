@@ -45,6 +45,23 @@ class Api extends CI_Controller {
     }
 
     /**
+     * GET /api/app-settings
+     * Returns public feature flags for the Flutter mobile app.
+     */
+    public function app_settings() {
+        $show_voyogo_business_flutter = true;
+        if ($this->db->table_exists('site_settings')) {
+            $row = $this->db->get_where('site_settings', array('setting_key' => 'show_voyogo_business_flutter'))->row_array();
+            if ($row && isset($row['setting_value'])) {
+                $show_voyogo_business_flutter = ((string)$row['setting_value'] === '1');
+            }
+        }
+        return $this->response(true, 'App settings fetched successfully.', array(
+            'show_voyogo_business_flutter' => $show_voyogo_business_flutter,
+        ));
+    }
+
+    /**
      * Helper to read JSON or POST/GET payload
      */
     protected function get_payload() {
