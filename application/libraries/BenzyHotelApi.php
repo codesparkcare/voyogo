@@ -429,9 +429,9 @@ class BenzyHotelApi {
         // 1. Hotel Rate Endpoint (Poll until searchStatus is completed per Benzy specification)
         $rateUrl = $this->hotelUrl . '/api/hotels/search/result/' . urlencode($searchId) . '/rate';
         $rateRes = null;
-        for ($attempt = 1; $attempt <= 5; $attempt++) {
+        for ($attempt = 1; $attempt <= 12; $attempt++) {
             if ($attempt > 1) {
-                usleep(500000); // 0.5s delay between polls
+                usleep(800000); // 0.8s delay between polls
             }
             $rateRes = $this->makeRequest('HotelRate', $rateUrl, array(), 'GET', $token);
             if ($rateRes['http_code'] === 200 && !empty($rateRes['json']['searchStatus']) && strtolower(trim($rateRes['json']['searchStatus'])) === 'completed') {
