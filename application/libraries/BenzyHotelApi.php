@@ -266,7 +266,7 @@ class BenzyHotelApi {
 
     public function resolveDestination($city, $locationId = null, $geoCode = null, $countryCode = null) {
         $knownDestinations = array(
-            'tirunelveli' => array('locationId' => '357389', 'country' => 'IN', 'lat' => '8.713913', 'long' => '77.756653'),
+            'tirunelveli' => array('locationId' => '345987', 'country' => 'IN', 'lat' => '8.808714', 'long' => '77.655959'),
             'mumbai'      => array('locationId' => '247112', 'country' => 'IN', 'lat' => '19.076090', 'long' => '72.877426'),
             'bombay'      => array('locationId' => '247112', 'country' => 'IN', 'lat' => '19.076090', 'long' => '72.877426'),
             'goa'         => array('locationId' => '328959', 'country' => 'IN', 'lat' => '15.498995', 'long' => '73.828214'),
@@ -314,7 +314,7 @@ class BenzyHotelApi {
         $resLong        = (!empty($geoCode['long'])) ? (string)$geoCode['long'] : ($match['long'] ?? '');
 
         // Fallback to Tirunelveli / default hub if still missing
-        if (empty($resLocationId))  $resLocationId = '357389';
+        if (empty($resLocationId))  $resLocationId = '345987';
         if (empty($resCountryCode)) $resCountryCode = 'IN';
         if (empty($resLat))         $resLat = '8.713913';
         if (empty($resLong))        $resLong = '77.756653';
@@ -1549,7 +1549,7 @@ class BenzyHotelApi {
 
     public function getFallbackDestinations($q = '') {
         $all = array(
-            array('id' => '357389', 'locationId' => '357389', 'name' => 'Tirunelveli', 'fullName' => 'Tirunelveli, Tamil Nadu, India', 'code' => 'TIR', 'country' => 'IN', 'coordinates' => array('lat' => 8.713913, 'long' => 77.756653)),
+            array('id' => '345987', 'locationId' => '345987', 'name' => 'Tirunelveli', 'fullName' => 'Tirunelveli, Tamil Nadu, India', 'code' => 'TIR', 'country' => 'IN', 'coordinates' => array('lat' => 8.808714, 'long' => 77.655959)),
             array('id' => '328959', 'locationId' => '328959', 'name' => 'Goa', 'fullName' => 'Goa, India', 'code' => 'GOI', 'country' => 'IN', 'coordinates' => array('lat' => 15.498995, 'long' => 73.828214)),
             array('id' => '247112', 'locationId' => '247112', 'name' => 'Mumbai', 'fullName' => 'Mumbai, Maharashtra, India', 'code' => 'BOM', 'country' => 'IN', 'coordinates' => array('lat' => 19.076090, 'long' => 72.877426)),
             array('id' => '247076', 'locationId' => '247076', 'name' => 'Delhi', 'fullName' => 'New Delhi, Delhi, India', 'code' => 'DEL', 'country' => 'IN', 'coordinates' => array('lat' => 28.613939, 'long' => 77.209021)),
