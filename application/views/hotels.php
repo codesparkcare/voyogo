@@ -1736,19 +1736,19 @@ document.addEventListener('DOMContentLoaded', function() {
     // 1. Destination Dropdown Logic
     var cities = [
         { city: "Tirunelveli", sub: "Tamil Nadu, India", locId: "345987", countryCode: "IN", lat: "8.808714", lng: "77.655959" },
-        { city: "Goa", sub: "Goa, India", locId: "329184", countryCode: "IN", lat: "15.299326", lng: "74.123996" },
-        { city: "Mumbai", sub: "Maharashtra, India", locId: "247112", countryCode: "IN", lat: "19.076090", lng: "72.877426" },
-        { city: "Delhi NCR", sub: "Delhi, India", locId: "247076", countryCode: "IN", lat: "28.613939", lng: "77.209021" },
-        { city: "Dubai", sub: "United Arab Emirates", locId: "247155", countryCode: "AE", lat: "25.204849", lng: "55.270783" },
-        { city: "Madurai", sub: "Tamil Nadu, India", locId: "357389", countryCode: "IN", lat: "9.925201", lng: "78.119775" },
-        { city: "Jaipur", sub: "Rajasthan, India", locId: "247138", countryCode: "IN", lat: "26.912434", lng: "75.787271" },
-        { city: "Chennai", sub: "Tamil Nadu, India", locId: "247123", countryCode: "IN", lat: "13.082680", lng: "80.270718" },
-        { city: "Bengaluru", sub: "Karnataka, India", locId: "247124", countryCode: "IN", lat: "12.971599", lng: "77.594563" },
-        { city: "Maldives", sub: "South Asia", locId: "247180", countryCode: "MV", lat: "4.175496", lng: "73.509347" },
-        { city: "Hyderabad", sub: "Telangana, India", locId: "247146", countryCode: "IN", lat: "17.385044", lng: "78.486671" },
+        { city: "Goa", sub: "Goa, India", locId: "328959", countryCode: "IN", lat: "15.498995", lng: "73.828214" },
+        { city: "Mumbai", sub: "Maharashtra, India", locId: "357389", countryCode: "IN", lat: "19.075986", lng: "72.877663" },
+        { city: "Delhi NCR", sub: "Delhi, India", locId: "227760", countryCode: "IN", lat: "28.613939", lng: "77.209023" },
+        { city: "Dubai", sub: "United Arab Emirates", locId: "221688", countryCode: "AE", lat: "25.270630", lng: "55.300370" },
+        { city: "Madurai", sub: "Tamil Nadu, India", locId: "227729", countryCode: "IN", lat: "9.925201", lng: "78.119774" },
+        { city: "Jaipur", sub: "Rajasthan, India", locId: "227736", countryCode: "IN", lat: "26.912428", lng: "75.787270" },
+        { city: "Chennai", sub: "Tamil Nadu, India", locId: "228269", countryCode: "IN", lat: "13.082680", lng: "80.270721" },
+        { city: "Bengaluru", sub: "Karnataka, India", locId: "341153", countryCode: "IN", lat: "12.971599", lng: "77.594566" },
+        { city: "Maldives", sub: "South Asia", locId: "227609", countryCode: "MV", lat: "3.202778", lng: "73.220680" },
+        { city: "Hyderabad", sub: "Telangana, India", locId: "227706", countryCode: "IN", lat: "17.385044", lng: "78.486671" },
         { city: "Kochi", sub: "Kerala, India", locId: "329184", countryCode: "IN", lat: "9.931233", lng: "76.267304" },
-        { city: "Bangkok", sub: "Thailand", locId: "247165", countryCode: "TH", lat: "13.756331", lng: "100.501765" },
-        { city: "Singapore", sub: "Singapore", locId: "247160", countryCode: "SG", lat: "1.352083", lng: "103.819836" }
+        { city: "Bangkok", sub: "Thailand", locId: "281987", countryCode: "TH", lat: "13.752494", lng: "100.493509" },
+        { city: "Singapore", sub: "Singapore", locId: "246673", countryCode: "SG", lat: "1.290270", lng: "103.852010" }
     ];
 
     function renderCities(filter) {
