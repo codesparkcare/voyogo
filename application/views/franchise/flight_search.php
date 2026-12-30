@@ -1921,9 +1921,11 @@ uasort($connectingAirportsList, function($a, $b) {
                                 </div>
                                 <span style="color: #94a3b8; font-size: 12px; cursor: pointer;" title="Fare Details">ⓘ</span>
                             </div>
+                            <?php if ($showNetFare): ?>
                             <div style="font-size: 11.5px; color: #475569; font-weight: 700; margin-top: 3px;">
                                 Net Fare: ₹ <span class="fare-net-price card-net-fare"><?php echo number_format($fNet); ?></span>
                             </div>
+                            <?php endif; ?>
                         </div>
 
                         <!-- Action: Book Now Button -->
