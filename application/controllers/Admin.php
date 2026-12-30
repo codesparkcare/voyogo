@@ -1053,6 +1053,14 @@ class Admin extends CI_Controller {
             }
         }
 
+        // Ensure franchise_stores has show_net_fare column
+        if ($this->db->table_exists('franchise_stores')) {
+            $fs_fields = $this->db->list_fields('franchise_stores');
+            if (!in_array('show_net_fare', $fs_fields)) {
+                $this->db->query("ALTER TABLE franchise_stores ADD COLUMN show_net_fare TINYINT(1) NOT NULL DEFAULT 1 AFTER status");
+            }
+        }
+
         $schemaFile = APPPATH . 'config/schema.sql';
         $executed = 0;
 
