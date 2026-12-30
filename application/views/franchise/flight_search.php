@@ -3,6 +3,9 @@ $__ci =& get_instance();
 $__storeId = (int)$__ci->session->userdata('franchise_store_id');
 $__storeRow = $__storeId ? $__ci->Franchise_model->get_store_by_id($__storeId) : null;
 $showNetFare = !$__storeRow || !isset($__storeRow['show_net_fare']) || (int)$__storeRow['show_net_fare'] === 1;
+if (!$showNetFare) {
+    echo '<style>.intl-net-tag, .rt-fare-net { display: none !important; }</style>';
+}
 $origCode   = $search_query['from_code'] ?? ($search_query['origin'] ?? 'DEL');
 $destCode   = $search_query['to_code'] ?? ($search_query['destination'] ?? 'BOM');
 $fromCity   = $search_query['from'] ?? ($search_query['origin'] ?? 'Delhi');
