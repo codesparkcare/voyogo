@@ -114,7 +114,7 @@
                     <select name="store_id" id="modal_store_id" required>
                         <option value="">-- Choose Store --</option>
                         <?php foreach ($stores as $s): ?>
-                        <option value="<?php echo $s['id']; ?>" <?php echo (isset($_GET['store_id']) && $_GET['store_id'] == $s['id']) ? 'selected' : ''; ?>>
+                        <option value="<?php echo $s['id']; ?>" data-balance="<?php echo (float)$s['wallet_balance']; ?>" <?php echo (isset($_GET['store_id']) && $_GET['store_id'] == $s['id']) ? 'selected' : ''; ?>>
                             <?php echo htmlspecialchars($s['store_name']); ?> (<?php echo htmlspecialchars($s['agent_code']); ?>) - Balance: ₹ <?php echo number_format($s['wallet_balance'], 2); ?>
                         </option>
                         <?php endforeach; ?>
@@ -124,27 +124,49 @@
                 <div class="form-grid">
                     <div class="form-group">
                         <label>Action Type <span style="color: #ef4444;">*</span></label>
-                        <select name="transaction_type" required>
+                        <select name="transaction_type" id="modal_transaction_type" required>
                             <option value="credit">Credit (Add Funds)</option>
                             <option value="debit">Debit (Deduct Funds)</option>
                         </select>
                     </div>
                     <div class="form-group">
                         <label>Amount (₹) <span style="color: #ef4444;">*</span></label>
-                        <input type="number" step="0.01" min="1" name="amount" required placeholder="e.g. 5000.00">
+                        <input type="number" step="0.01" min="1" name="amount" id="modal_amount" required placeholder="e.g. 5000.00">
                     </div>
                 </div>
 
                 <div class="form-group" style="margin-top: 14px;">
                     <label>Remarks / Payment Reference <span style="color: #ef4444;">*</span></label>
-                    <textarea name="remarks" required rows="3" placeholder="e.g. Bank Transfer Ref #NEFT12345 / Cash deposit received"></textarea>
+                    <textarea name="remarks" id="modal_remarks" required rows="3" placeholder="e.g. Bank Transfer Ref #NEFT12345 / Cash deposit received"></textarea>
                 </div>
             </div>
             <div class="modal-footer">
+                <button type="button" class="btn btn-danger" onclick="makeBalanceZero()" style="margin-right: auto;"><i class="fa-solid fa-ban"></i> Make Balance Zero</button>
                 <button type="button" class="btn btn-secondary" onclick="closeModal('manualWalletModal')">Cancel</button>
                 <button type="submit" class="btn btn-primary"><i class="fa-solid fa-check"></i> Execute Transaction</button>
             </div>
         </form>
+        <script>
+        function makeBalanceZero() {
+            const storeSelect = document.getElementById('modal_store_id');
+            const selectedOpt = storeSelect.options[storeSelect.selectedIndex];
+            if (!selectedOpt || !selectedOpt.value) {
+                alert('Please select a Franchise Store Owner first.');
+                return;
+            }
+            const balance = parseFloat(selectedOpt.getAttribute('data-balance') || '0');
+            if (balance <= 0) {
+                alert('Selected store balance is already ₹ 0.00.');
+                return;
+            }
+            document.getElementById('modal_transaction_type').value = 'debit';
+            document.getElementById('modal_amount').value = balance.toFixed(2);
+            const remarksEl = document.getElementById('modal_remarks');
+            if (!remarksEl.value.trim()) {
+                remarksEl.value = 'Reset wallet balance to zero';
+            }
+        }
+        </script>
     </div>
 </div>
 
