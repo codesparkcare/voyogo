@@ -60,7 +60,7 @@
                     </div>
 
                     <!-- Special Fare Tags matching screenshot 1 -->
-                    <div class="f-fare-tags">
+                    <div class="f-fare-tags" style="display: none;">
                         <span class="f-fare-pill active" onclick="selectFareTag(this)">Regular Fares</span>
                         <span class="f-fare-pill" onclick="selectFareTag(this)"><i class="fa-solid fa-graduation-cap"></i> Student Fares</span>
                         <span class="f-fare-pill" onclick="selectFareTag(this)"><i class="fa-solid fa-person-military-pointing"></i> Armed Forces</span>
