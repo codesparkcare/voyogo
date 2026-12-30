@@ -52,7 +52,7 @@
                             <span class="f-radio-custom"></span>
                             <span class="f-radio-text">Round Trip</span>
                         </label>
-                        <label class="f-radio-label" id="lblMultiCity">
+                        <label class="f-radio-label" id="lblMultiCity" style="display: none;">
                             <input type="radio" name="trip_type" value="multicity" onchange="handleTripTypeChange('multicity')">
                             <span class="f-radio-custom"></span>
                             <span class="f-radio-text">Multi-City</span>
