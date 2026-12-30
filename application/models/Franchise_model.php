@@ -97,6 +97,21 @@ class Franchise_model extends CI_Model {
         return false;
     }
 
+    public function toggle_net_fare($id) {
+        $store = $this->get_store_by_id($id);
+        if ($store) {
+            $current = isset($store['show_net_fare']) ? (int)$store['show_net_fare'] : 1;
+            $new_val = ($current === 1) ? 0 : 1;
+            $this->db->where('id', (int)$id);
+            $this->db->update('franchise_stores', array(
+                'show_net_fare' => $new_val,
+                'updated_at'    => date('Y-m-d H:i:s')
+            ));
+            return $new_val;
+        }
+        return false;
+    }
+
     public function check_agent_code_exists($agent_code, $exclude_id = null) {
         $this->db->where('agent_code', trim($agent_code));
         if ($exclude_id) {

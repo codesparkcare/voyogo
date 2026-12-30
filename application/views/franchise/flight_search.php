@@ -1,4 +1,8 @@
 <?php
+$__ci =& get_instance();
+$__storeId = (int)$__ci->session->userdata('franchise_store_id');
+$__storeRow = $__storeId ? $__ci->Franchise_model->get_store_by_id($__storeId) : null;
+$showNetFare = !$__storeRow || !isset($__storeRow['show_net_fare']) || (int)$__storeRow['show_net_fare'] === 1;
 $origCode   = $search_query['from_code'] ?? ($search_query['origin'] ?? 'DEL');
 $destCode   = $search_query['to_code'] ?? ($search_query['destination'] ?? 'BOM');
 $fromCity   = $search_query['from'] ?? ($search_query['origin'] ?? 'Delhi');
@@ -3118,14 +3122,15 @@ function updateRoundTripSelection() {
     const barOFare = document.getElementById('barOnwardFare');
     if (barOAir) barOAir.textContent = oAirName + ' ' + oFlNum;
     if (barOTime) barOTime.textContent = oDepTime + ' - ' + oArrTime + ' (' + oFrom + ' → ' + oTo + ')';
-    if (barOFare) barOFare.textContent = oLabel + ' • ₹ ' + Math.round(oPrice).toLocaleString('en-IN') + ' (Net: ₹ ' + Math.round(oNet).toLocaleString('en-IN') + ')';
+    const showNetFare = <?php echo $showNetFare ? 'true' : 'false'; ?>;
+    if (barOFare) barOFare.textContent = oLabel + ' • ₹ ' + Math.round(oPrice).toLocaleString('en-IN') + (showNetFare ? ' (Net: ₹ ' + Math.round(oNet).toLocaleString('en-IN') + ')' : '');
 
     const barRAir = document.getElementById('barReturnAirline');
     const barRTime = document.getElementById('barReturnTime');
     const barRFare = document.getElementById('barReturnFare');
     if (barRAir) barRAir.textContent = rAirName + ' ' + rFlNum;
     if (barRTime) barRTime.textContent = rDepTime + ' - ' + rArrTime + ' (' + rFrom + ' → ' + rTo + ')';
-    if (barRFare) barRFare.textContent = rLabel + ' • ₹ ' + Math.round(rPrice).toLocaleString('en-IN') + ' (Net: ₹ ' + Math.round(rNet).toLocaleString('en-IN') + ')';
+    if (barRFare) barRFare.textContent = rLabel + ' • ₹ ' + Math.round(rPrice).toLocaleString('en-IN') + (showNetFare ? ' (Net: ₹ ' + Math.round(rNet).toLocaleString('en-IN') + ')' : '');
 
     // Total Net Fare
     const totalNet = oNet + rNet;

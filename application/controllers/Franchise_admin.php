@@ -213,6 +213,28 @@ class Franchise_admin extends CI_Controller {
         redirect('franchise-admin/stores');
     }
 
+    public function store_toggle_net_fare($id) {
+        $this->_check_auth();
+        $new_val = $this->Franchise_model->toggle_net_fare($id);
+
+        if ($this->input->is_ajax_request()) {
+            $this->output
+                ->set_content_type('application/json')
+                ->set_output(json_encode(array(
+                    'success'       => ($new_val !== false),
+                    'show_net_fare' => ($new_val !== false) ? (int)$new_val : null
+                )));
+            return;
+        }
+
+        if ($new_val !== false) {
+            $this->session->set_flashdata('success', 'Net Fare Price visibility turned ' . ($new_val ? 'ON' : 'OFF') . '.');
+        } else {
+            $this->session->set_flashdata('error', 'Failed to update Net Fare Price visibility.');
+        }
+        redirect('franchise-admin/stores');
+    }
+
     // =========================================================================
     // 4. WALLET MANAGEMENT & MANUAL TOP-UP
     // =========================================================================

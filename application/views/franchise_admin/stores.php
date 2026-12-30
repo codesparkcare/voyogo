@@ -33,13 +33,14 @@
                     <th>GST No.</th>
                     <th>Wallet Balance</th>
                     <th>Status</th>
+                    <th>Net Fare Price</th>
                     <th style="text-align: right;">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($stores)): ?>
                 <tr>
-                    <td colspan="7" style="text-align: center; color: #94a3b8; padding: 32px;">
+                    <td colspan="8" style="text-align: center; color: #94a3b8; padding: 32px;">
                         <i class="fa-solid fa-store-slash" style="font-size: 28px; margin-bottom: 8px; display: block;"></i>
                         No franchise stores found. Click "Add New Store Owner" to create one.
                     </td>
@@ -68,6 +69,16 @@
                         <span class="badge <?php echo ($s['status'] === 'active') ? 'badge-success' : 'badge-danger'; ?>">
                             <?php echo htmlspecialchars($s['status']); ?>
                         </span>
+                    </td>
+                    <td>
+                        <?php $netOn = !isset($s['show_net_fare']) || (int)$s['show_net_fare'] === 1; ?>
+                        <label class="net-fare-switch" title="Toggle Net Fare Price visibility">
+                            <input type="checkbox"
+                                   <?php echo $netOn ? 'checked' : ''; ?>
+                                   onchange="toggleNetFare(<?php echo (int)$s['id']; ?>, this)">
+                            <span class="net-fare-slider"></span>
+                            <span class="net-fare-label"><?php echo $netOn ? 'ON' : 'OFF'; ?></span>
+                        </label>
                     </td>
                     <td style="text-align: right;">
                         <div style="display: inline-flex; gap: 6px;">
@@ -320,4 +331,79 @@ function openEditModal(store) {
     document.getElementById('edit_address').value = store.address || '';
     openModal('editStoreModal');
 }
+function toggleNetFare(storeId, checkbox) {
+    const wrapper = checkbox.closest('.net-fare-switch');
+    const label = wrapper ? wrapper.querySelector('.net-fare-label') : null;
+    checkbox.disabled = true;
+    fetch('<?php echo site_url('franchise-admin/store-toggle-net-fare/'); ?>' + storeId, {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data && data.success) {
+            const isOn = parseInt(data.show_net_fare, 10) === 1;
+            checkbox.checked = isOn;
+            if (label) label.textContent = isOn ? 'ON' : 'OFF';
+        } else {
+            checkbox.checked = !checkbox.checked;
+            alert('Failed to update Net Fare Price setting.');
+        }
+    })
+    .catch(() => {
+        checkbox.checked = !checkbox.checked;
+        alert('Network error while updating Net Fare Price setting.');
+    })
+    .finally(() => {
+        checkbox.disabled = false;
+    });
+}
 </script>
+<style>
+.net-fare-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+}
+.net-fare-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.net-fare-slider {
+    position: relative;
+    width: 38px;
+    height: 20px;
+    background: #cbd5e1;
+    border-radius: 999px;
+    transition: background 0.2s ease;
+    display: inline-block;
+}
+.net-fare-slider::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform 0.2s ease;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+}
+.net-fare-switch input:checked + .net-fare-slider {
+    background: #16a34a;
+}
+.net-fare-switch input:checked + .net-fare-slider::after {
+    transform: translateX(18px);
+}
+.net-fare-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #475569;
+    min-width: 24px;
+}
+</style>

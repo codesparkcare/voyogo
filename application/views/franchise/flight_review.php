@@ -2018,7 +2018,13 @@
                             <strong style="color: #475569;">₹ <span id="summaryGrossFare"><?php echo number_format($revGrossFare); ?></span></strong>
                         </div>
                         <?php endif; ?>
-                        <?php if ($revNetFare > 0): ?>
+                        <?php
+                            $__ci =& get_instance();
+                            $__storeId = (int)$__ci->session->userdata('franchise_store_id');
+                            $__storeRow = $__storeId ? $__ci->Franchise_model->get_store_by_id($__storeId) : null;
+                            $showNetFare = !$__storeRow || !isset($__storeRow['show_net_fare']) || (int)$__storeRow['show_net_fare'] === 1;
+                        ?>
+                        <?php if ($showNetFare && $revNetFare > 0): ?>
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 12px; color: #64748b;">
                             <span>Benz Live API Net Fare</span>
                             <strong style="color: #475569;">₹ <?php echo number_format($revNetFare); ?></strong>

@@ -166,6 +166,7 @@ $route['franchise-admin/store_edit/(:num)']       = 'Franchise_admin/store_edit/
 $route['franchise-admin/store-edit/(:num)']       = 'Franchise_admin/store_edit/$1';
 $route['franchise-admin/store_toggle/(:num)']     = 'Franchise_admin/store_toggle/$1';
 $route['franchise-admin/store-toggle/(:num)']     = 'Franchise_admin/store_toggle/$1';
+$route['franchise-admin/store-toggle-net-fare/(:num)'] = 'Franchise_admin/store_toggle_net_fare/$1';
 $route['franchise-admin/wallets']                 = 'Franchise_admin/wallets';
 $route['franchise-admin/wallet_update']           = 'Franchise_admin/wallet_update';
 $route['franchise-admin/wallet-update']           = 'Franchise_admin/wallet_update';

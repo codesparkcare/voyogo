@@ -1709,7 +1709,13 @@ $razorpay_settings = $this->Admin_model->get_razorpay_settings();
                                 <span style="font-weight: 600; color: #475569;">₹ <?php echo number_format($addonGrossFare); ?></span>
                             </div>
                             <?php endif; ?>
-                            <?php if ($net_fare > 0): ?>
+                            <?php
+                                $__ci =& get_instance();
+                                $__storeId = (int)$__ci->session->userdata('franchise_store_id');
+                                $__storeRow = $__storeId ? $__ci->Franchise_model->get_store_by_id($__storeId) : null;
+                                $showNetFare = !$__storeRow || !isset($__storeRow['show_net_fare']) || (int)$__storeRow['show_net_fare'] === 1;
+                            ?>
+                            <?php if ($showNetFare && $net_fare > 0): ?>
                             <div style="display: flex; justify-content: space-between; font-size: 11.5px; color: #64748b; padding: 4px 10px 0 10px;">
                                 <span>Benz Live API Net Fare</span>
                                 <span style="font-weight: 600; color: #475569;">₹ <?php echo number_format($net_fare); ?></span>

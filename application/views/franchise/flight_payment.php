@@ -2588,7 +2588,13 @@ $returnSeatAmt     = (float)($post_data['return_selected_seat_amount'] ?? 0);
                     </div>
                     <?php endif; ?>
 
-                    <?php if ($payNetFare > 0): ?>
+                    <?php
+                        $__ci =& get_instance();
+                        $__storeId = (int)$__ci->session->userdata('franchise_store_id');
+                        $__storeRow = $__storeId ? $__ci->Franchise_model->get_store_by_id($__storeId) : null;
+                        $showNetFare = !$__storeRow || !isset($__storeRow['show_net_fare']) || (int)$__storeRow['show_net_fare'] === 1;
+                    ?>
+                    <?php if ($showNetFare && $payNetFare > 0): ?>
                     <div class="fare-row-item" style="color: #64748b; font-size: 12px;">
                         <span>Benz Live API Net Fare</span>
                         <strong style="color: #475569;">₹ <?php echo number_format($payNetFare); ?></strong>
